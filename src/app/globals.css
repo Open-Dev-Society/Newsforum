@@ -1,0 +1,176 @@
+@import "@fontsource/newsreader/400.css";
+@import "@fontsource/newsreader/400-italic.css";
+@import "@fontsource/newsreader/500.css";
+@import "@fontsource/newsreader/600.css";
+@import "@fontsource/bricolage-grotesque/500.css";
+@import "@fontsource/bricolage-grotesque/600.css";
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Warm Alabaster, Jet Charcoal & Burnt Vermilion Editorial System */
+@layer base {
+  :root {
+    --bg-canvas: #f6f4ee;
+    --bg-surface: #ffffff;
+    --bg-surface-2: #edeae0;
+    --text-ink: #141413;
+    --text-muted: #57554f;
+    --text-subtle: #85827a;
+    --border-line: #e4e0d5;
+    --border-strong: #cbc6b8;
+    --accent: #d94e28;
+    --accent-soft: rgba(217, 78, 40, 0.10);
+    --delta-up: #15803d;
+    --delta-down: #dc2626;
+  }
+
+  .dark {
+    --bg-canvas: #111110;
+    --bg-surface: #191917;
+    --bg-surface-2: #242320;
+    --text-ink: #f5f3ec;
+    --text-muted: #a8a49b;
+    --text-subtle: #75726a;
+    --border-line: #2b2a26;
+    --border-strong: #3d3b35;
+    --accent: #e85d35;
+    --accent-soft: rgba(232, 93, 53, 0.15);
+    --delta-up: #4ade80;
+    --delta-down: #f87171;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-ink);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: #ffffff;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes kyberFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes kyberPulse {
+  0%, 100% {
+    opacity: 0.78;
+    filter: drop-shadow(0 0 6px rgba(217, 78, 40, 0.35));
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 16px rgba(255, 122, 82, 0.75));
+  }
+}
+
+@keyframes kyberOrbitCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kyberOrbitCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes kyberSignalFlow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes kyberWaveBar {
+  0%, 100% {
+    transform: scaleY(0.65);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1.25);
+    opacity: 1;
+  }
+}
+
+.anim-kyber-float {
+  animation: kyberFloat 5.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.anim-kyber-core {
+  animation: kyberPulse 3.4s ease-in-out infinite;
+}
+
+.anim-orbit-cw {
+  animation: kyberOrbitCW 34s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.anim-orbit-ccw {
+  animation: kyberOrbitCCW 48s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.anim-signal-flow {
+  animation: kyberSignalFlow 2.2s linear infinite;
+}
+
+.anim-wave-bar {
+  animation: kyberWaveBar 1.9s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-kyber-float,
+  .anim-kyber-core,
+  .anim-orbit-cw,
+  .anim-orbit-ccw,
+  .anim-signal-flow,
+  .anim-wave-bar {
+    animation: none !important;
+  }
+}

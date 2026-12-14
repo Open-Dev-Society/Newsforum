@@ -62,9 +62,16 @@ export function Navbar() {
         setSearchOpen((v) => !v);
       }
     };
+    const tickerInterval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadMarkets();
+      }
+    }, 60_000);
+
     window.addEventListener("openforum:feed-updated", onFeedUpdated);
     window.addEventListener("keydown", onKey);
     return () => {
+      clearInterval(tickerInterval);
       window.removeEventListener("openforum:feed-updated", onFeedUpdated);
       window.removeEventListener("keydown", onKey);
     };
@@ -110,7 +117,7 @@ export function Navbar() {
   return (
     <>
       {/* Obsidian Live Market & Edition Strip */}
-      <div className="bg-[#111110] text-white/90 text-[11px] py-1.5 px-4 border-b border-white/10">
+      <div className="bg-[#0A0A09] dark:bg-[#070706] text-white/90 text-[11px] py-1.5 px-4 border-b border-white/10 dark:border-[#2E2D28]">
         <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 overflow-x-auto no-scrollbar min-w-0">
             <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-white/10 font-mono text-[10px] font-semibold text-white shrink-0">
@@ -152,8 +159,8 @@ export function Navbar() {
             )}
           </div>
 
-          <div className="hidden lg:flex items-center gap-3 shrink-0">
-            <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-white/45">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <span className="hidden lg:inline font-mono text-[10px] tracking-[0.14em] uppercase text-white/45">
               {new Intl.DateTimeFormat("en-US", {
                 month: "short",
                 day: "numeric",
@@ -162,7 +169,7 @@ export function Navbar() {
             </span>
             <Link
               href="/markets"
-              className="inline-flex items-center gap-1 font-mono text-[10px] text-white/80 hover:text-[#D94E28] transition-colors"
+              className="inline-flex items-center gap-1 font-mono text-[10px] text-white/85 hover:text-[#D94E28] transition-colors"
             >
               <span>Markets</span>
               <ArrowRight className="w-3 h-3" />
@@ -172,8 +179,8 @@ export function Navbar() {
       </div>
 
       {/* Main Warm Alabaster Editorial Navbar */}
-      <header className="sticky top-0 z-40 bg-canvas/95 backdrop-blur-md border-b border-line">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 bg-canvas/[0.97] backdrop-blur-md border-b border-line">
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Kyber Crystal Emblem + Plain Airy Links */}
           <div className="flex items-center gap-7 min-w-0">
             <Link href="/" className="flex items-center gap-2 shrink-0 group">
@@ -217,12 +224,12 @@ export function Navbar() {
           </div>
 
           {/* Right: Text Utilities + Solid Black Pill CTA */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search threads"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors"
             >
               <Search className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Search</span>
@@ -235,8 +242,9 @@ export function Navbar() {
               type="button"
               onClick={runLiveSync}
               disabled={syncing}
-              title="Sync live HN, GitHub Trending, DEV, and CoinGecko quotes"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors disabled:opacity-60"
+              title="Sync live feeds and market quotes"
+              aria-label="Sync live feeds"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors disabled:opacity-60"
             >
               <RefreshCw
                 className={cn("w-3.5 h-3.5 text-flame", syncing && "animate-spin")}
@@ -250,7 +258,7 @@ export function Navbar() {
               type="button"
               onClick={toggleTheme}
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-              className="w-8 h-8 rounded-full border border-line bg-surface text-muted hover:text-ink flex items-center justify-center transition-colors"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full border border-line bg-surface text-muted hover:text-ink flex items-center justify-center transition-colors"
             >
               {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
@@ -260,15 +268,15 @@ export function Navbar() {
                 type="button"
                 onClick={handleSignOut}
                 title="Sign out"
-                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono text-muted hover:text-ink transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] sm:text-xs font-mono text-muted hover:text-ink transition-colors"
               >
-                <span>@{sessionUser.username}</span>
-                <LogOut className="w-3 h-3" />
+                <span className="max-w-[72px] sm:max-w-none truncate">@{sessionUser.username}</span>
+                <LogOut className="w-3 h-3 shrink-0" />
               </button>
             ) : (
               <Link
                 href="/login"
-                className="hidden sm:inline-flex items-center px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors"
+                className="inline-flex items-center px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-muted hover:text-ink transition-colors whitespace-nowrap"
               >
                 Sign in
               </Link>
@@ -277,9 +285,11 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setPostOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 rounded-full bg-ink text-canvas text-xs font-semibold hover:opacity-90 transition-opacity"
+              aria-label="Submit thread"
+              className="inline-flex items-center gap-1 px-2.5 sm:px-4 py-1.5 rounded-full bg-ink text-canvas text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
+              <span className="sm:hidden">Post</span>
               <span className="hidden sm:inline">Submit thread</span>
             </button>
           </div>

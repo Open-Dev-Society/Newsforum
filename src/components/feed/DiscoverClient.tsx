@@ -84,6 +84,10 @@ function renderSourceStat(story: StoryRecord): string | null {
   return null;
 }
 
+const KNOWN_API_SOURCES = new Set<string>(
+  LIVE_SOURCES.map((s) => s.key).filter((k) => k !== "Editorial")
+);
+
 const SOURCE_DOT_COLOR: Record<string, string> = Object.fromEntries(
   LIVE_SOURCES.map((s) => [s.key, s.color])
 );
@@ -234,7 +238,9 @@ export function DiscoverClient({
       base = base.filter((s) => s.category === category);
     }
 
-    if (sourceFilter !== "All") {
+    if (sourceFilter === "Editorial") {
+      base = base.filter((s) => !KNOWN_API_SOURCES.has(s.sourceName));
+    } else if (sourceFilter !== "All") {
       base = base.filter((s) => s.sourceName === sourceFilter);
     }
 
@@ -265,7 +271,8 @@ export function DiscoverClient({
   const sourceBreakdown = useMemo(() => {
     const map = new Map<string, number>();
     for (const s of stories) {
-      map.set(s.sourceName, (map.get(s.sourceName) ?? 0) + 1);
+      const bucket = KNOWN_API_SOURCES.has(s.sourceName) ? s.sourceName : "Editorial";
+      map.set(bucket, (map.get(bucket) ?? 0) + 1);
     }
     return LIVE_SOURCES.map((src) => ({
       ...src,
@@ -426,58 +433,64 @@ export function DiscoverClient({
         aria-label="Forum thread controls"
         className="scroll-mt-20 flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-line pb-3.5"
       >
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {filterTabs.map((tab) => {
-            const active = category === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setCategory(tab.key)}
-                className={cn(
-                  "shrink-0 px-3 py-1.5 rounded-md text-xs font-medium border transition-all active:scale-[0.98]",
-                  active
-                    ? "bg-ink text-canvas border-ink font-semibold"
-                    : "bg-surface border-line text-muted hover:text-ink hover:border-line-strong"
-                )}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        <div className="relative min-w-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pr-8 sm:pr-0">
+            {filterTabs.map((tab) => {
+              const active = category === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setCategory(tab.key)}
+                  className={cn(
+                    "shrink-0 px-3 py-1.5 rounded-md text-xs font-medium border transition-all active:scale-[0.98]",
+                    active
+                      ? "bg-ink text-canvas border-ink font-semibold"
+                      : "bg-surface border-line text-muted hover:text-ink hover:border-line-strong"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
 
-          <button
-            type="button"
-            onClick={() => setRadarOpen(true)}
-            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-dashed border-line-strong text-xs text-muted hover:text-ink transition-colors"
-            title="Customize tracked topics and keywords"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Topics</span>
-          </button>
-
-          {sourceFilter !== "All" && (
             <button
               type="button"
-              onClick={() => setSourceFilter("All")}
-              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-flame-soft border border-flame/30 text-xs font-medium text-flame"
-              title="Clear source filter"
+              onClick={() => setRadarOpen(true)}
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-dashed border-line-strong text-xs text-muted hover:text-ink transition-colors"
+              title="Customize tracked topics and keywords"
             >
-              <span>{sourceFilter}</span>
-              <X className="w-3 h-3" />
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Topics</span>
             </button>
-          )}
+
+            {sourceFilter !== "All" && (
+              <button
+                type="button"
+                onClick={() => setSourceFilter("All")}
+                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-flame-soft border border-flame/30 text-xs font-medium text-flame"
+                title="Clear source filter"
+              >
+                <span>{sourceFilter}</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-canvas to-transparent sm:hidden"
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:flex-initial">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+          <div className="relative w-full sm:w-48 basis-full sm:basis-auto">
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter headlines..."
               aria-label="Filter headlines"
-              className="w-full sm:w-48 px-3 py-1.5 pr-7 rounded-md bg-surface border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
+              className="w-full px-3 py-1.5 pr-7 rounded-md bg-surface border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
             />
             {search && (
               <button
@@ -583,9 +596,9 @@ export function DiscoverClient({
             <>
               {/* #01 Lead Broadsheet Dispatch */}
               {lead && (
-                <article className="anim-fade-up rounded-lg border border-line border-t-2 border-t-flame bg-surface p-4 sm:p-6 shadow-wire space-y-4">
-                  <div className="flex flex-col md:flex-row md:items-stretch gap-4 sm:gap-5">
-                    <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                <article className="anim-fade-up rounded-lg border border-line border-t-2 border-t-flame bg-surface p-5 sm:p-7 shadow-wire space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-stretch gap-5 sm:gap-6">
+                    <div className="flex items-start gap-4 flex-1 min-w-0">
                       <button
                         type="button"
                         onClick={(e) => toggleUpvote(e, lead.id)}
@@ -603,14 +616,14 @@ export function DiscoverClient({
                         </span>
                       </button>
 
-                      <div className="min-w-0 flex-1 space-y-2.5">
+                      <div className="min-w-0 flex-1 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-[11px] font-bold text-flame">
                               #01 LEAD
                             </span>
                             <span
-                              className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide"
+                              className="px-2 py-0.5 rounded text-[11px] font-semibold tracking-wide"
                               style={{
                                 backgroundColor: CATEGORY_STYLE[lead.category].softBg,
                                 color: CATEGORY_STYLE[lead.category].accent,
@@ -618,7 +631,7 @@ export function DiscoverClient({
                             >
                               {lead.category}
                             </span>
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
                               <span
                                 className="w-1.5 h-1.5 rounded-full"
                                 style={{
@@ -626,7 +639,9 @@ export function DiscoverClient({
                                     SOURCE_DOT_COLOR[lead.sourceName] ?? "#85827A",
                                 }}
                               />
-                              {lead.sourceName} · {lead.domain}
+                              <span>{lead.sourceName}</span>
+                              <span className="text-subtle">·</span>
+                              <span className="font-mono text-[11px] text-subtle">{lead.domain}</span>
                             </span>
                           </div>
 
@@ -647,7 +662,7 @@ export function DiscoverClient({
                           </button>
                         </div>
 
-                        <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink leading-[1.14]">
+                        <h2 className="font-serif text-2xl sm:text-[29px] font-medium text-ink leading-[1.13] tracking-[-0.02em]">
                           <Link
                             href={`/story/${lead.slug}`}
                             className="hover:text-flame transition-colors"
@@ -771,11 +786,11 @@ export function DiscoverClient({
                             </Link>
                           )}
 
-                          <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-bold text-flame">0{rank}</span>
+                              <span className="font-mono font-bold text-flame">0{rank}</span>
                               <span
-                                className="px-1.5 py-0.5 rounded font-semibold"
+                                className="px-1.5 py-0.5 rounded font-semibold text-[10px]"
                                 style={{
                                   backgroundColor: CATEGORY_STYLE[story.category].softBg,
                                   color: CATEGORY_STYLE[story.category].accent,
@@ -803,7 +818,7 @@ export function DiscoverClient({
                             </button>
                           </div>
 
-                          <h3 className="font-serif text-[16px] font-medium text-ink leading-snug line-clamp-2">
+                          <h3 className="font-serif text-[17px] font-medium text-ink leading-[1.24] tracking-[-0.015em] line-clamp-2">
                             <Link
                               href={`/story/${story.slug}`}
                               className="hover:text-flame transition-colors"
@@ -820,7 +835,7 @@ export function DiscoverClient({
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-line/70">
-                          <div className="flex items-center gap-1.5 min-w-0 font-mono text-[10px] text-subtle">
+                          <div className="flex items-center gap-1.5 min-w-0 text-[11px] font-medium text-muted">
                             <span
                               className="w-1.5 h-1.5 rounded-full shrink-0"
                               style={{
@@ -878,10 +893,10 @@ export function DiscoverClient({
                     return (
                       <article
                         key={story.id}
-                        className="p-3.5 sm:px-4 sm:py-3.5 hover:bg-canvas/70 transition-colors"
+                        className="p-4 sm:px-5 sm:py-4 hover:bg-canvas/70 transition-colors"
                       >
-                        <div className="flex items-start gap-3">
-                          <div className="shrink-0 flex items-center gap-2 pt-0.5">
+                        <div className="flex items-start gap-3.5">
+                          <div className="shrink-0 flex items-center gap-2.5 pt-0.5">
                             <span className="font-mono text-[11px] text-subtle w-5 text-right tabular-nums">
                               {String(rank).padStart(2, "0")}
                             </span>
@@ -903,9 +918,9 @@ export function DiscoverClient({
                             </button>
                           </div>
 
-                          <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="min-w-0 flex-1 space-y-2">
                             <div className="flex items-start justify-between gap-2">
-                              <h3 className="text-[15px] font-semibold text-ink leading-snug">
+                              <h3 className="text-[15.5px] font-semibold text-ink leading-[1.36] tracking-[-0.01em]">
                                 <Link
                                   href={`/story/${story.slug}`}
                                   className="hover:text-flame transition-colors"
@@ -939,7 +954,7 @@ export function DiscoverClient({
 
                             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
                               <span
-                                className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold"
+                                className="px-1.5 py-0.5 rounded text-[11px] font-semibold"
                                 style={{
                                   backgroundColor: CATEGORY_STYLE[story.category].softBg,
                                   color: CATEGORY_STYLE[story.category].accent,
@@ -948,7 +963,7 @@ export function DiscoverClient({
                                 {story.category}
                               </span>
 
-                              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-subtle">
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
                                 <span
                                   className="w-1.5 h-1.5 rounded-full"
                                   style={{
@@ -1088,20 +1103,25 @@ export function DiscoverClient({
 
         {/* Right ~32%: Sticky Live Forum Rail */}
         <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-[72px]">
-          {/* Active Forum Discussions */}
-          <section className="rounded-lg border border-line bg-surface p-4 shadow-wire space-y-3.5">
+          {/* Active Forum Discussions — Visually Distinct Hub Card */}
+          <section className="rounded-lg border border-line border-t-2 border-t-flame bg-surface p-4 shadow-wire space-y-3.5">
             <div className="flex items-center justify-between border-b border-line pb-2.5">
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-ink">
-                  Active Debates
-                </h2>
-                <p className="text-[11px] text-muted">Latest voices across live threads</p>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-ink">
+                    Active Debates
+                  </h2>
+                  <span className="px-1.5 py-0.5 rounded bg-flame-soft text-flame font-mono text-[9px] font-semibold uppercase">
+                    Voices
+                  </span>
+                </div>
+                <p className="text-[11px] text-muted">Builder &amp; skeptic takes from live threads</p>
               </div>
               <Link
                 href="/forum"
-                className="font-mono text-[11px] text-flame hover:underline"
+                className="font-mono text-[11px] text-flame hover:underline shrink-0"
               >
-                All debates →
+                All →
               </Link>
             </div>
 
@@ -1110,39 +1130,52 @@ export function DiscoverClient({
                 No comments posted yet. Open any thread to start the debate.
               </p>
             ) : (
-              <div className="divide-y divide-line">
-                {initialHighlights.slice(0, 5).map((item) => (
-                  <Link
-                    key={item.commentId}
-                    href={`/story/${item.storySlug}#forum`}
-                    className="block py-2.5 first:pt-0 last:pb-0 group"
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-mono text-[11px] font-semibold text-ink truncate">
-                          @{item.authorName}
-                        </span>
-                        <span
-                          className={cn(
-                            "px-1.5 py-0.5 rounded border font-mono text-[9px] font-medium shrink-0",
-                            STANCE_META[item.stance].badge
-                          )}
-                        >
-                          {item.stance}
+              <div className="space-y-2.5">
+                {initialHighlights.slice(0, 5).map((item) => {
+                  const borderAccent =
+                    item.stance === "Builder"
+                      ? "border-l-emerald-500"
+                      : item.stance === "Skeptic"
+                      ? "border-l-red-500"
+                      : item.stance === "Analyst"
+                      ? "border-l-flame"
+                      : "border-l-line-strong";
+                  return (
+                    <Link
+                      key={item.commentId}
+                      href={`/story/${item.storySlug}#forum`}
+                      className={cn(
+                        "block p-2.5 rounded-md bg-canvas/80 border border-line/70 border-l-2 hover:border-line-strong transition-colors group",
+                        borderAccent
+                      )}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono text-[11px] font-semibold text-ink truncate">
+                            @{item.authorName}
+                          </span>
+                          <span
+                            className={cn(
+                              "px-1.5 py-0.5 rounded border font-mono text-[9px] font-medium shrink-0",
+                              STANCE_META[item.stance].badge
+                            )}
+                          >
+                            {item.stance}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10px] text-subtle shrink-0 tabular-nums">
+                          ▲ {item.upvotes}
                         </span>
                       </div>
-                      <span className="font-mono text-[10px] text-subtle shrink-0">
-                        ▲ {item.upvotes}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted line-clamp-2 leading-relaxed">
-                      “{item.body}”
-                    </p>
-                    <p className="font-mono text-[10px] text-subtle mt-1 truncate group-hover:text-flame">
-                      re: {item.storyTitle}
-                    </p>
-                  </Link>
-                ))}
+                      <p className="text-xs text-ink/90 line-clamp-2 leading-relaxed">
+                        “{item.body}”
+                      </p>
+                      <p className="text-[11px] font-medium text-muted mt-1.5 truncate group-hover:text-flame">
+                        re: {item.storyTitle}
+                      </p>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -1168,10 +1201,10 @@ export function DiscoverClient({
                     type="button"
                     onClick={() => setSourceFilter(active ? "All" : src.key)}
                     className={cn(
-                      "w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs transition-colors",
+                      "w-full flex items-center justify-between px-2.5 py-1.5 rounded border text-xs transition-colors",
                       active
-                        ? "bg-ink text-canvas font-semibold"
-                        : "hover:bg-surface-2 text-ink"
+                        ? "bg-flame-soft border-flame/40 text-flame font-semibold"
+                        : "border-transparent hover:bg-surface-2 text-ink"
                     )}
                   >
                     <span className="flex items-center gap-2">
@@ -1184,7 +1217,7 @@ export function DiscoverClient({
                     <span
                       className={cn(
                         "font-mono text-[11px] tabular-nums",
-                        active ? "text-canvas/80" : "text-muted"
+                        active ? "text-flame" : "text-muted"
                       )}
                     >
                       {src.count} stories

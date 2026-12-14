@@ -1,4 +1,5 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import Database from "better-sqlite3";
 import { drizzle, BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
@@ -144,6 +145,9 @@ function ensureColumn(sqlite: Database.Database, table: string, column: string, 
 function resolveDbPath(): string {
   const configured = process.env.DATABASE_PATH?.trim();
   if (!configured) {
+    if (process.env.VERCEL) {
+      return path.join(os.tmpdir(), "openforum.db");
+    }
     return path.resolve(process.cwd(), "data", "openforum.db");
   }
   if (configured === ":memory:") return configured;

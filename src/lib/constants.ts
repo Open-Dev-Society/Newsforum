@@ -11,11 +11,12 @@ export const SITE_CONFIG = {
 
 export const LIVE_SOURCES = [
   { key: "Hacker News", short: "HN", color: "#D94E28" },
-  { key: "GitHub Trending", short: "GitHub", color: "#141413" },
-  { key: "Lobsters", short: "Lobsters", color: "#991B1B" },
-  { key: "Hugging Face Papers", short: "HF Papers", color: "#B45309" },
-  { key: "Spaceflight News", short: "Spaceflight", color: "#0369A1" },
-  { key: "DEV Community", short: "DEV", color: "#3F3D38" },
+  { key: "GitHub Trending", short: "GitHub", color: "var(--dot-github)" },
+  { key: "Lobsters", short: "Lobsters", color: "#DC2626" },
+  { key: "Hugging Face Papers", short: "HF Papers", color: "#D97706" },
+  { key: "Spaceflight News", short: "Spaceflight", color: "#0EA5E9" },
+  { key: "DEV Community", short: "DEV", color: "var(--dot-dev)" },
+  { key: "Editorial", short: "Editorial", color: "#8B5CF6" },
 ] as const;
 
 export const CATEGORIES: StoryCategory[] = [
@@ -47,44 +48,44 @@ export const CATEGORY_STYLE: Record<
   { accent: string; badgeText: string; softBg: string; cover: CoverVariant; label: string }
 > = {
   AI: {
-    accent: "#D94E28",
+    accent: "var(--cat-ai)",
     badgeText: "#FFFFFF",
-    softBg: "rgba(217, 78, 40, 0.11)",
+    softBg: "var(--cat-ai-bg)",
     cover: "neural-orb",
     label: "AI & Models",
   },
   Tech: {
-    accent: "#141413",
+    accent: "var(--cat-tech)",
     badgeText: "#FFFFFF",
-    softBg: "rgba(20, 20, 19, 0.08)",
+    softBg: "var(--cat-tech-bg)",
     cover: "chip-prism",
     label: "Systems & Silicon",
   },
   Markets: {
-    accent: "#15803D",
+    accent: "var(--cat-markets)",
     badgeText: "#FFFFFF",
-    softBg: "rgba(21, 128, 61, 0.11)",
+    softBg: "var(--cat-markets-bg)",
     cover: "market-pulse",
     label: "Capital & Crypto",
   },
   Startups: {
-    accent: "#B45309",
+    accent: "var(--cat-startups)",
     badgeText: "#FFFFFF",
-    softBg: "rgba(180, 83, 9, 0.11)",
+    softBg: "var(--cat-startups-bg)",
     cover: "startup-arc",
     label: "Startups & Funding",
   },
   Dev: {
-    accent: "#3F3D38",
+    accent: "var(--cat-dev)",
     badgeText: "#FFFFFF",
-    softBg: "rgba(63, 61, 56, 0.10)",
+    softBg: "var(--cat-dev-bg)",
     cover: "terminal-wave",
     label: "Open Source & Dev",
   },
   Science: {
-    accent: "#57554F",
+    accent: "var(--cat-science)",
     badgeText: "#FFFFFF",
-    softBg: "rgba(87, 85, 79, 0.10)",
+    softBg: "var(--cat-science-bg)",
     cover: "quantum-mesh",
     label: "Deep Tech & Science",
   },

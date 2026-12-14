@@ -32,21 +32,77 @@
     --accent-soft: rgba(217, 78, 40, 0.10);
     --delta-up: #15803d;
     --delta-down: #dc2626;
+    --dot-color: rgba(133, 130, 122, 0.14);
+
+    --rgb-canvas: 246 244 238;
+    --rgb-surface: 255 255 255;
+    --rgb-surface-2: 237 234 224;
+    --rgb-ink: 20 20 19;
+    --rgb-muted: 87 85 79;
+    --rgb-subtle: 133 130 122;
+    --rgb-line: 228 224 213;
+    --rgb-line-strong: 203 198 184;
+    --rgb-accent: 217 78 40;
+    --rgb-delta-up: 21 128 61;
+    --rgb-delta-down: 220 38 38;
+
+    --cat-ai: #d94e28;
+    --cat-ai-bg: rgba(217, 78, 40, 0.11);
+    --cat-tech: #141413;
+    --cat-tech-bg: rgba(20, 20, 19, 0.08);
+    --cat-markets: #15803d;
+    --cat-markets-bg: rgba(21, 128, 61, 0.11);
+    --cat-startups: #b45309;
+    --cat-startups-bg: rgba(180, 83, 9, 0.11);
+    --cat-dev: #3f3d38;
+    --cat-dev-bg: rgba(63, 61, 56, 0.10);
+    --cat-science: #4a4842;
+    --cat-science-bg: rgba(74, 72, 66, 0.10);
+    --dot-github: #141413;
+    --dot-dev: #3f3d38;
   }
 
   .dark {
-    --bg-canvas: #111110;
-    --bg-surface: #191917;
-    --bg-surface-2: #242320;
-    --text-ink: #f5f3ec;
-    --text-muted: #a8a49b;
-    --text-subtle: #75726a;
-    --border-line: #2b2a26;
-    --border-strong: #3d3b35;
-    --accent: #e85d35;
-    --accent-soft: rgba(232, 93, 53, 0.15);
+    --bg-canvas: #121210;
+    --bg-surface: #1b1b18;
+    --bg-surface-2: #252420;
+    --text-ink: #f4f1e8;
+    --text-muted: #b0aca1;
+    --text-subtle: #7b776e;
+    --border-line: #2e2d28;
+    --border-strong: #46443d;
+    --accent: #eb643c;
+    --accent-soft: rgba(235, 100, 60, 0.16);
     --delta-up: #4ade80;
     --delta-down: #f87171;
+    --dot-color: rgba(244, 241, 232, 0.045);
+
+    --rgb-canvas: 18 18 16;
+    --rgb-surface: 27 27 24;
+    --rgb-surface-2: 37 36 32;
+    --rgb-ink: 244 241 232;
+    --rgb-muted: 176 172 161;
+    --rgb-subtle: 123 119 110;
+    --rgb-line: 46 45 40;
+    --rgb-line-strong: 70 68 61;
+    --rgb-accent: 235 100 60;
+    --rgb-delta-up: 74 222 128;
+    --rgb-delta-down: 248 113 113;
+
+    --cat-ai: #ff855f;
+    --cat-ai-bg: rgba(235, 100, 60, 0.18);
+    --cat-tech: #ece8de;
+    --cat-tech-bg: rgba(236, 232, 222, 0.12);
+    --cat-markets: #4ade80;
+    --cat-markets-bg: rgba(74, 222, 128, 0.15);
+    --cat-startups: #fbbf24;
+    --cat-startups-bg: rgba(251, 191, 36, 0.15);
+    --cat-dev: #cbc6b8;
+    --cat-dev-bg: rgba(203, 198, 184, 0.13);
+    --cat-science: #38bdf8;
+    --cat-science-bg: rgba(56, 189, 248, 0.14);
+    --dot-github: #f4f1e8;
+    --dot-dev: #b0aca1;
   }
 
   html {
@@ -55,10 +111,24 @@
 
   body {
     background-color: var(--bg-canvas);
-    background-image: radial-gradient(rgba(133, 130, 122, 0.14) 1px, transparent 0);
+    background-image: radial-gradient(var(--dot-color) 1px, transparent 0);
     background-size: 22px 22px;
     color: var(--text-ink);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+  }
+
+  .font-serif {
+    font-optical-sizing: auto;
+    font-variant-numeric: lining-nums;
+  }
+
+  .dark .shadow-wire {
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 4px 16px -6px rgba(0, 0, 0, 0.55);
+  }
+
+  .dark .shadow-sheet {
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 22px 48px -12px rgba(0, 0, 0, 0.78);
   }
 
   ::selection {

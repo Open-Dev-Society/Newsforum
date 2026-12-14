@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { COMMENT_STANCES, STANCE_META } from "@/lib/constants";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import type { CommentNode, CommentStance } from "@/types";
@@ -273,8 +273,30 @@ export function CommentThread({
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");
+  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const allNodes = useMemo(() => flattenNodes(comments), [comments]);
+
+  const topBuilder = useMemo(
+    () =>
+      allNodes
+        .filter((c) => c.stance === "Builder")
+        .sort((a, b) => b.upvotes - a.upvotes)[0] ?? null,
+    [allNodes]
+  );
+
+  const topSkeptic = useMemo(
+    () =>
+      allNodes
+        .filter((c) => c.stance === "Skeptic")
+        .sort((a, b) => b.upvotes - a.upvotes)[0] ?? null,
+    [allNodes]
+  );
+
+  const jumpToComposerWithStance = (nextStance: CommentStance) => {
+    setStance(nextStance);
+    setTimeout(() => composerRef.current?.focus(), 20);
+  };
 
   const stanceTally = useMemo(() => {
     const counts: Record<CommentStance, number> = {
@@ -464,16 +486,103 @@ export function CommentThread({
         </div>
       </div>
 
+      {/* Real Community Perspectives (Only shown when actual stance replies exist) */}
+      {(topBuilder || topSkeptic) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {topBuilder ? (
+            <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                <span className="font-semibold uppercase tracking-[0.14em] text-delta-up">
+                  Top Builder Take
+                </span>
+                <span className="text-subtle tabular-nums">
+                  @{topBuilder.authorName} · ▲ {topBuilder.upvotes}
+                </span>
+              </div>
+              <p className="text-xs text-ink leading-relaxed line-clamp-3">
+                “{topBuilder.body}”
+              </p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => jumpToComposerWithStance("Builder")}
+              className="rounded-lg border border-dashed border-line-strong bg-surface/60 p-4 text-left hover:border-emerald-500/50 transition-colors space-y-1"
+            >
+              <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-delta-up">
+                + Add Builder Take
+              </div>
+              <p className="text-xs text-muted">
+                No Builder perspective yet. Share implementation notes or benchmarks.
+              </p>
+            </button>
+          )}
+
+          {topSkeptic ? (
+            <div className="rounded-lg border border-red-500/25 bg-red-500/5 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                <span className="font-semibold uppercase tracking-[0.14em] text-delta-down">
+                  Top Skeptic Counterpoint
+                </span>
+                <span className="text-subtle tabular-nums">
+                  @{topSkeptic.authorName} · ▲ {topSkeptic.upvotes}
+                </span>
+              </div>
+              <p className="text-xs text-ink leading-relaxed line-clamp-3">
+                “{topSkeptic.body}”
+              </p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => jumpToComposerWithStance("Skeptic")}
+              className="rounded-lg border border-dashed border-line-strong bg-surface/60 p-4 text-left hover:border-red-500/50 transition-colors space-y-1"
+            >
+              <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-delta-down">
+                + Add Skeptic Counterpoint
+              </div>
+              <p className="text-xs text-muted">
+                No Skeptic challenge yet. Question assumptions, costs, or trade-offs.
+              </p>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Primary Composer */}
       <form
         onSubmit={handleRootSubmit}
-        className="rounded-lg border border-line bg-surface p-4 sm:p-5 space-y-3 shadow-wire"
+        className="rounded-lg border border-line bg-surface p-4 sm:p-5 space-y-3.5 shadow-wire"
       >
-        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-subtle">
-          Add to Thread
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-subtle">
+            Join the Debate
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Choose stance">
+            {COMMENT_STANCES.map((st) => {
+              const active = stance === st;
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStance(st)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-mono text-[11px] font-medium transition-colors",
+                    active
+                      ? "bg-ink text-canvas border-ink font-semibold"
+                      : "bg-canvas border-line text-muted hover:text-ink"
+                  )}
+                >
+                  <span className={cn("w-1.5 h-1.5 rounded-full", STANCE_META[st].dot)} />
+                  <span>{st}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <input
             type="text"
             required
@@ -489,20 +598,10 @@ export function CommentThread({
             onChange={(e) => setAuthorTag(e.target.value)}
             className="px-3 py-2 rounded-md bg-canvas border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
           />
-          <select
-            value={stance}
-            onChange={(e) => setStance(e.target.value as CommentStance)}
-            className="px-3 py-2 rounded-md bg-canvas border border-line text-xs text-ink focus:outline-none focus:border-ink"
-          >
-            {COMMENT_STANCES.map((st) => (
-              <option key={st} value={st}>
-                Stance: {st}
-              </option>
-            ))}
-          </select>
         </div>
 
         <textarea
+          ref={composerRef}
           rows={3}
           required
           placeholder="Contribute technical benchmarks, firsthand production notes, or a sharp counterpoint..."

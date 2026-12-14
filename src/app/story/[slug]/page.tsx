@@ -148,12 +148,12 @@ export default async function StoryPage({ params }: { params: { slug: string } }
             </div>
 
             {/* Serif Headline */}
-            <h1 className="font-serif text-3xl sm:text-[38px] font-medium text-ink leading-[1.12] tracking-[-0.02em]">
+            <h1 className="font-serif text-3xl sm:text-[40px] font-medium text-ink leading-[1.11] tracking-[-0.024em]">
               {story.title}
             </h1>
 
             {/* Lead Standfirst */}
-            <p className="text-base sm:text-[17px] text-muted leading-relaxed border-l-2 border-flame pl-4">
+            <p className="max-w-[65ch] text-base sm:text-[17.5px] text-muted leading-[1.58] border-l-2 border-flame pl-4">
               {story.summary}
             </p>
 
@@ -230,7 +230,7 @@ export default async function StoryPage({ params }: { params: { slug: string } }
                     : "Dispatch Details"}
                 </div>
 
-                <div className="space-y-4 text-[15px] sm:text-base text-ink/90 leading-[1.72]">
+                <div className="max-w-[65ch] space-y-4 text-[15.5px] sm:text-[16.5px] text-ink/90 leading-[1.72]">
                   {articleParagraphs.map((para, idx) => (
                     <p key={idx}>{para}</p>
                   ))}

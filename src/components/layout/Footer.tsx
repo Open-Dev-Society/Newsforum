@@ -5,9 +5,9 @@ export function Footer() {
   return (
     <footer className="border-t border-line bg-surface mt-12">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-muted">
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 font-mono text-[11px]">
           <span className="font-bold text-ink">KYBER</span>
-          <span>·</span>
+          <span className="hidden sm:inline">·</span>
           <span>Live Sources: HN · GitHub · Lobsters · HF Papers · Spaceflight · DEV · CoinGecko · Yahoo Finance</span>
         </div>
 

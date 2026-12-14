@@ -25,9 +25,13 @@ export function PulseWindow({
   const totalReplies = stories.reduce((sum, s) => sum + s.commentCount, 0);
 
   const sourceCounts = useMemo(() => {
+    const known = new Set<string>(
+      LIVE_SOURCES.map((s) => s.key).filter((k) => k !== "Editorial")
+    );
     const counts = new Map<string, number>();
     for (const s of stories) {
-      counts.set(s.sourceName, (counts.get(s.sourceName) ?? 0) + 1);
+      const bucket = known.has(s.sourceName) ? s.sourceName : "Editorial";
+      counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
     }
     return counts;
   }, [stories]);
@@ -44,7 +48,9 @@ export function PulseWindow({
   );
 
   const visualDispatch = useMemo(
-    () => newestDispatches.find((s) => Boolean(s.imageUrl)) ?? stories.find((s) => Boolean(s.imageUrl)),
+    () =>
+      newestDispatches.find((s) => Boolean(s.imageUrl)) ??
+      stories.find((s) => Boolean(s.imageUrl)),
     [newestDispatches, stories]
   );
 
@@ -52,19 +58,19 @@ export function PulseWindow({
     () =>
       newestDispatches
         .filter((s) => s.id !== visualDispatch?.id)
-        .slice(0, 3),
+        .slice(0, 2),
     [newestDispatches, visualDispatch]
   );
 
   return (
     <section
       aria-label="Kyber Masthead"
-      className="pt-2 pb-5 border-b border-line"
+      className="pt-1 pb-4 border-b border-line"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-        {/* Left: Broadsheet Editorial Masthead & Live Source Filter Pills */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-muted">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
+        {/* Left: Compact Broadsheet Masthead & Monospace Source Chips */}
+        <div className="lg:col-span-7 space-y-3">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted">
             <span className="font-semibold text-flame uppercase tracking-wider">
               Front Page
             </span>
@@ -82,9 +88,9 @@ export function PulseWindow({
             )}
           </div>
 
-          <h1 className="font-display font-bold text-3xl sm:text-4xl lg:text-[46px] tracking-[-0.032em] leading-[1.04] text-ink">
+          <h1 className="font-display font-bold text-3xl sm:text-[38px] lg:text-[42px] tracking-[-0.03em] leading-[1.04] text-ink">
             The tech forum that{" "}
-            <span className="relative inline-block font-serif italic font-normal pr-1">
+            <span className="relative inline-block font-serif italic font-normal tracking-[-0.02em] pr-1">
               never sleeps.
               <svg
                 viewBox="0 0 260 18"
@@ -103,24 +109,27 @@ export function PulseWindow({
             </span>
           </h1>
 
-          <p className="text-sm sm:text-[15px] text-muted max-w-xl leading-relaxed">
+          <p className="text-sm text-muted max-w-xl leading-relaxed">
             Live stories from Hacker News, GitHub, Lobsters, Hugging Face Papers,
             Spaceflight News, and DEV, paired with builder &amp; skeptic debate.
           </p>
 
-          {/* Interactive Live Source Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+          {/* Source Filter Strip */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-subtle mr-1">
+              Sources:
+            </span>
             <button
               type="button"
               onClick={() => onSelectSource("All")}
               className={cn(
-                "px-3 py-1 rounded-full text-[11px] font-medium border transition-all active:scale-[0.98]",
+                "px-2.5 py-0.5 rounded text-[11px] font-medium border transition-colors",
                 activeSource === "All"
-                  ? "bg-ink text-canvas border-ink font-semibold shadow-wire"
-                  : "bg-surface border-line text-muted hover:text-ink hover:border-line-strong"
+                  ? "bg-flame-soft border-flame/50 text-flame font-semibold"
+                  : "bg-surface-2/60 border-line text-muted hover:text-ink hover:border-line-strong"
               )}
             >
-              All Sources ({totalThreads})
+              All <span className="font-mono text-[10px] opacity-75 tabular-nums">({totalThreads})</span>
             </button>
 
             {LIVE_SOURCES.map((src) => {
@@ -132,31 +141,29 @@ export function PulseWindow({
                   type="button"
                   onClick={() => onSelectSource(active ? "All" : src.key)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all active:scale-[0.98]",
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-medium border transition-colors",
                     active
-                      ? "bg-ink text-canvas border-ink font-semibold shadow-wire"
-                      : "bg-surface border-line text-muted hover:text-ink hover:border-line-strong"
+                      ? "bg-flame-soft border-flame/50 text-flame font-semibold"
+                      : "bg-surface-2/60 border-line text-muted hover:text-ink hover:border-line-strong"
                   )}
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full shrink-0"
                     style={{
-                      backgroundColor: active ? "#D94E28" : src.color,
+                      backgroundColor: active ? "var(--accent)" : src.color,
                     }}
                   />
                   <span>{src.short}</span>
-                  <span className="font-mono text-[10px] opacity-70 tabular-nums">
-                    {count}
-                  </span>
+                  <span className="font-mono text-[10px] opacity-70 tabular-nums">{count}</span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Right: Authentic Visual Dispatch & Latest Headlines Card */}
+        {/* Right: Compact Latest Off The Wire Card */}
         <div className="lg:col-span-5">
-          <div className="rounded-xl border border-line bg-surface p-4 shadow-wire space-y-3">
+          <div className="rounded-xl border border-line bg-surface p-3.5 shadow-wire space-y-2.5">
             <div className="flex items-center justify-between gap-2 border-b border-line pb-2">
               <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink">
                 Latest Off The Wire
@@ -174,26 +181,26 @@ export function PulseWindow({
             {visualDispatch && visualDispatch.imageUrl && (
               <Link
                 href={`/story/${visualDispatch.slug}`}
-                className="flex items-center gap-3 group pb-2.5 border-b border-line/70"
+                className="flex items-center gap-3 group pb-2 border-b border-line/70"
               >
                 <StoryImage
                   src={visualDispatch.imageUrl}
                   alt={visualDispatch.title}
-                  className="w-24 h-16 shrink-0"
+                  className="w-20 h-14 shrink-0"
                 />
-                <div className="min-w-0 space-y-1">
+                <div className="min-w-0 space-y-0.5">
                   <div className="font-mono text-[10px] text-subtle">
                     {visualDispatch.sourceName} ·{" "}
                     {formatRelativeTime(visualDispatch.publishedAt)}
                   </div>
-                  <p className="font-serif text-sm font-medium text-ink group-hover:text-flame line-clamp-2 leading-snug transition-colors">
+                  <p className="font-serif text-[13px] font-medium text-ink group-hover:text-flame line-clamp-2 leading-snug transition-colors">
                     {visualDispatch.title}
                   </p>
                 </div>
               </Link>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {wireList.map((item) => (
                 <Link
                   key={item.id}

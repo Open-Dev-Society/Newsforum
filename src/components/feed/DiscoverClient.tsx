@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CATEGORIES, CATEGORY_STYLE, STANCE_META } from "@/lib/constants";
+import { CATEGORIES, CATEGORY_STYLE, LIVE_SOURCES, STANCE_META } from "@/lib/constants";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import type {
   CommentStance,
@@ -26,6 +26,8 @@ import {
   GitBranch,
   Mail,
   MessageSquare,
+  Radio,
+  RefreshCw,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -53,23 +55,35 @@ interface DiscoverClientProps {
   initialWatchlist: WatchlistConfig;
   initialHighlights: HighlightItem[];
   initialCommentPreviews: Record<number, CommentPreview>;
+  initialLastSyncedAt?: string | null;
 }
 
 function renderSourceStat(story: StoryRecord): string | null {
   if (story.repoStats?.stars) {
-    const k = story.repoStats.stars >= 1000
-      ? `${(story.repoStats.stars / 1000).toFixed(1)}k`
-      : String(story.repoStats.stars);
+    const k =
+      story.repoStats.stars >= 1000
+        ? `${(story.repoStats.stars / 1000).toFixed(1)}k`
+        : String(story.repoStats.stars);
     return `★ ${k} stars${story.repoStats.language ? ` · ${story.repoStats.language}` : ""}`;
   }
   if (story.repoStats?.hnScore) {
     return `${story.repoStats.hnScore} HN pts${story.repoStats.hnComments ? ` · ${story.repoStats.hnComments} HN replies` : ""}`;
+  }
+  if (story.repoStats?.lobstersScore) {
+    return `${story.repoStats.lobstersScore} Lobsters pts${story.repoStats.lobstersComments ? ` · ${story.repoStats.lobstersComments} replies` : ""}`;
+  }
+  if (story.repoStats?.paperId) {
+    return `${story.repoStats.hfUpvotes ? `▲ ${story.repoStats.hfUpvotes} · ` : ""}arXiv:${story.repoStats.paperId}`;
   }
   if (story.repoStats?.devReactions) {
     return `${story.repoStats.devReactions} DEV reactions`;
   }
   return null;
 }
+
+const SOURCE_DOT_COLOR: Record<string, string> = Object.fromEntries(
+  LIVE_SOURCES.map((s) => [s.key, s.color])
+);
 
 export function DiscoverClient({
   initialStories,
@@ -78,66 +92,154 @@ export function DiscoverClient({
   initialWatchlist,
   initialHighlights,
   initialCommentPreviews,
+  initialLastSyncedAt = null,
 }: DiscoverClientProps) {
   const [stories, setStories] = useState<StoryRecord[]>(initialStories);
-  const [markets, setMarkets] = useState<MarketSnapshot[]>(initialMarkets);
+  const [, setMarkets] = useState<MarketSnapshot[]>(initialMarkets);
   const [watchlist, setWatchlist] = useState<WatchlistConfig>(initialWatchlist);
   const [category, setCategory] = useState<FilterCategory>("All");
+  const [sourceFilter, setSourceFilter] = useState<string>("All");
   const [sort, setSort] = useState<SortMode>("trending");
   const [search, setSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState(18);
   const [expandedBriefs, setExpandedBriefs] = useState<Set<number>>(new Set());
   const [activeStory, setActiveStory] = useState<StoryRecord | null>(null);
   const [radarOpen, setRadarOpen] = useState(false);
+
+  const [autoLive, setAutoLive] = useState(true);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(initialLastSyncedAt);
+  const [pendingStories, setPendingStories] = useState<StoryRecord[] | null>(null);
+  const [pendingNewCount, setPendingNewCount] = useState(0);
 
   const [email, setEmail] = useState("");
   const [subscribing, setSubscribing] = useState(false);
   const [subscribeMsg, setSubscribeMsg] = useState("");
 
-  useEffect(() => {
-    const onFeedUpdated = async () => {
-      try {
-        const [storiesRes, marketsRes] = await Promise.all([
-          fetch("/api/stories?limit=45", { cache: "no-store" }),
-          fetch("/api/markets", { cache: "no-store" }),
-        ]);
-        if (storiesRes.ok) {
-          const data = await storiesRes.json();
-          const list = data.items ?? data.stories;
-          if (Array.isArray(list)) setStories(list);
+  const refreshFromServer = useCallback(async () => {
+    try {
+      const [storiesRes, marketsRes] = await Promise.all([
+        fetch("/api/stories?limit=80", { cache: "no-store" }),
+        fetch("/api/markets", { cache: "no-store" }),
+      ]);
+      if (storiesRes.ok) {
+        const data = await storiesRes.json();
+        const list = data.items ?? data.stories;
+        if (Array.isArray(list)) {
+          setStories(list);
+          setPendingStories(null);
+          setPendingNewCount(0);
         }
-        if (marketsRes.ok) {
-          const data = await marketsRes.json();
-          if (Array.isArray(data.markets)) setMarkets(data.markets);
-        }
-      } catch {
-        // Keep existing state if background refresh fails.
       }
+      if (marketsRes.ok) {
+        const data = await marketsRes.json();
+        if (Array.isArray(data.markets)) setMarkets(data.markets);
+      }
+    } catch {
+      // Keep existing state if background refresh fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFeedUpdated = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.stories && Array.isArray(detail.stories)) {
+        setStories(detail.stories);
+        setPendingStories(null);
+        setPendingNewCount(0);
+        if (detail.syncedAt) setLastSyncedAt(detail.syncedAt);
+        if (Array.isArray(detail.markets)) setMarkets(detail.markets);
+        return;
+      }
+      refreshFromServer();
     };
 
     window.addEventListener("openforum:feed-updated", onFeedUpdated);
     return () => window.removeEventListener("openforum:feed-updated", onFeedUpdated);
-  }, []);
+  }, [refreshFromServer]);
 
-  const matchesWatchlist = (story: StoryRecord) => {
-    if (watchlist.topics.includes(story.category)) return true;
-    const hay = `${story.title} ${story.summary} ${story.whyItMatters}`.toLowerCase();
-    return watchlist.keywords.some((kw) => hay.includes(kw.toLowerCase()));
+  // Automatic background live sync when stale (> 2 min) & visible
+  useEffect(() => {
+    if (!autoLive) return;
+    let cancelled = false;
+
+    const checkLiveUpdates = async (isInitial: boolean) => {
+      if (!isInitial && document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/sync?auto=1&includeFeed=1", {
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (data.lastSyncedAt) setLastSyncedAt(data.lastSyncedAt);
+        if (Array.isArray(data.markets)) setMarkets(data.markets);
+
+        if (Array.isArray(data.stories)) {
+          setStories((current) => {
+            const currentIds = new Set(current.map((s) => s.id));
+            const newItems = (data.stories as StoryRecord[]).filter(
+              (s) => !currentIds.has(s.id)
+            );
+            if (newItems.length === 0) return current;
+            if (isInitial && current.length <= 12) {
+              return data.stories;
+            }
+            setPendingStories(data.stories);
+            setPendingNewCount(newItems.length);
+            return current;
+          });
+        }
+      } catch {
+        // Ignore transient offline errors during auto-poll.
+      }
+    };
+
+    const initialTimer = setTimeout(() => checkLiveUpdates(true), 1200);
+    const interval = setInterval(() => checkLiveUpdates(false), 60_000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [autoLive]);
+
+  const applyPendingStories = () => {
+    if (!pendingStories) return;
+    setStories(pendingStories);
+    setPendingStories(null);
+    setPendingNewCount(0);
   };
 
-  const myTopicStories = useMemo(() => stories.filter(matchesWatchlist), [stories, watchlist]);
+  const matchesWatchlist = useCallback(
+    (story: StoryRecord) => {
+      if (watchlist.topics.includes(story.category)) return true;
+      const hay = `${story.title} ${story.summary} ${story.whyItMatters}`.toLowerCase();
+      return watchlist.keywords.some((kw) => hay.includes(kw.toLowerCase()));
+    },
+    [watchlist]
+  );
+
+  const myTopicStories = useMemo(
+    () => stories.filter(matchesWatchlist),
+    [stories, matchesWatchlist]
+  );
 
   const filteredStories = useMemo(() => {
     let base = stories;
     if (category === "My Topics") {
       base = myTopicStories;
     } else if (category !== "All") {
-      base = stories.filter((s) => s.category === category);
+      base = base.filter((s) => s.category === category);
+    }
+
+    if (sourceFilter !== "All") {
+      base = base.filter((s) => s.sourceName === sourceFilter);
     }
 
     const q = search.trim().toLowerCase();
     if (q) {
       base = base.filter((s) =>
-        `${s.title} ${s.summary} ${s.sourceName} ${s.domain} ${s.category}`
+        `${s.title} ${s.summary} ${s.sourceName} ${s.domain} ${s.category} ${s.author}`
           .toLowerCase()
           .includes(q)
       );
@@ -155,14 +257,21 @@ export function DiscoverClient({
       }
       return b.upvotes + b.commentCount * 4 - (a.upvotes + a.commentCount * 4);
     });
-  }, [stories, myTopicStories, category, search, sort]);
+  }, [stories, myTopicStories, category, sourceFilter, search, sort]);
 
-  const topicIndex = useMemo(() => {
-    return CATEGORIES.map((cat) => {
-      const rows = stories.filter((s) => s.category === cat);
-      const replies = rows.reduce((sum, r) => sum + r.commentCount, 0);
-      return { cat, threads: rows.length, replies };
-    }).sort((a, b) => b.threads - a.threads || b.replies - a.replies);
+  useEffect(() => {
+    setVisibleCount(18);
+  }, [category, sourceFilter, search, sort]);
+
+  const sourceBreakdown = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of stories) {
+      map.set(s.sourceName, (map.get(s.sourceName) ?? 0) + 1);
+    }
+    return LIVE_SOURCES.map((src) => ({
+      ...src,
+      count: map.get(src.key) ?? 0,
+    }));
   }, [stories]);
 
   const toggleUpvote = async (e: React.MouseEvent, storyId: number) => {
@@ -263,7 +372,8 @@ export function DiscoverClient({
   };
 
   const lead = filteredStories[0];
-  const rest = filteredStories.slice(1);
+  const rest = filteredStories.slice(1, visibleCount);
+  const remainingCount = Math.max(0, filteredStories.length - visibleCount);
 
   const filterTabs: Array<{ key: FilterCategory; label: string }> = [
     { key: "All", label: "All" },
@@ -273,25 +383,48 @@ export function DiscoverClient({
 
   const sortOptions: Array<{ key: SortMode; label: string }> = [
     { key: "trending", label: "Ranked" },
-    { key: "discussed", label: "Most Discussed" },
     { key: "latest", label: "Newest" },
-    { key: "signal", label: "Source Impact" },
+    { key: "discussed", label: "Discussed" },
+    { key: "signal", label: "Signal" },
   ];
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-7">
-      {/* Showcase Atmospheric Hero + Elevated 3-Card Telemetry Fan */}
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5">
+      {/* Compact Editorial Live Newsroom Header */}
       <PulseWindow
         stories={stories}
-        markets={markets}
+        activeSource={sourceFilter}
+        lastSyncedAt={lastSyncedAt}
         onSelectCategory={(cat) => setCategory(cat)}
+        onSelectSource={(src) => setSourceFilter(src)}
       />
 
-      {/* Compact Forum Filter + Search + Sort Bar */}
+      {/* New Live Dispatches Banner */}
+      {pendingNewCount > 0 && pendingStories && (
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg border border-flame/40 bg-flame-soft text-xs">
+          <div className="flex items-center gap-2 font-medium text-ink">
+            <span className="w-2 h-2 rounded-full bg-flame animate-pulse shrink-0" />
+            <span>
+              <strong>{pendingNewCount}</strong> new live{" "}
+              {pendingNewCount === 1 ? "dispatch" : "dispatches"} synced in the background
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={applyPendingStories}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-flame text-white font-semibold hover:opacity-95 shrink-0"
+          >
+            <RefreshCw className="w-3 h-3" />
+            <span>Load now</span>
+          </button>
+        </div>
+      )}
+
+      {/* Compact Forum Filter + Search + Sort + Auto-Live Bar */}
       <section
         id="wire"
         aria-label="Forum thread controls"
-        className="scroll-mt-20 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-line pb-3.5"
+        className="scroll-mt-20 flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-line pb-3.5"
       >
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           {filterTabs.map((tab) => {
@@ -322,6 +455,18 @@ export function DiscoverClient({
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Topics</span>
           </button>
+
+          {sourceFilter !== "All" && (
+            <button
+              type="button"
+              onClick={() => setSourceFilter("All")}
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-flame-soft border border-flame/30 text-xs font-medium text-flame"
+              title="Clear source filter"
+            >
+              <span>{sourceFilter}</span>
+              <X className="w-3 h-3" />
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -332,7 +477,7 @@ export function DiscoverClient({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter headlines..."
               aria-label="Filter headlines"
-              className="w-full sm:w-48 px-3 py-1.5 pr-7 rounded-md bg-surface border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
+              className="w-full sm:w-44 px-3 py-1.5 pr-7 rounded-md bg-surface border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
             />
             {search && (
               <button
@@ -366,24 +511,40 @@ export function DiscoverClient({
               );
             })}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setAutoLive((v) => !v)}
+            title="Toggle automatic background live wire refresh"
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border font-mono text-[11px] font-medium transition-colors",
+              autoLive
+                ? "border-emerald-500/30 bg-emerald-500/10 text-delta-up"
+                : "border-line bg-surface text-subtle hover:text-ink"
+            )}
+          >
+            <Radio className={cn("w-3 h-3", autoLive && "animate-pulse")} />
+            <span>{autoLive ? "Auto Live" : "Paused"}</span>
+          </button>
         </div>
       </section>
 
       {/* Main Two-Column Forum Architecture */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left ~68%: Ranked Forum Threads */}
-        <div className="lg:col-span-8 space-y-5 min-w-0">
+        <div className="lg:col-span-8 space-y-4 min-w-0">
           {filteredStories.length === 0 ? (
             <div className="rounded-lg border border-line bg-surface p-8 text-center space-y-3">
               <p className="font-serif text-xl text-ink">No matching threads in this view.</p>
               <p className="text-xs text-muted max-w-md mx-auto">
-                Reset the topic filter or adjust your headline search query.
+                Reset the topic or source filter, or adjust your headline search query.
               </p>
               <div className="flex justify-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setCategory("All");
+                    setSourceFilter("All");
                     setSearch("");
                   }}
                   className="px-3.5 py-1.5 rounded-md bg-ink text-canvas text-xs font-semibold"
@@ -403,9 +564,8 @@ export function DiscoverClient({
             <>
               {/* #01 Lead Dispatch Sheet */}
               {lead && (
-                <article className="rounded-lg border border-line border-t-2 border-t-flame bg-surface p-4 sm:p-6 shadow-wire space-y-4">
+                <article className="rounded-lg border border-line border-t-2 border-t-flame bg-surface p-4 sm:p-6 shadow-wire space-y-3.5">
                   <div className="flex items-start gap-3.5">
-                    {/* Interactive Upvote Rail */}
                     <button
                       type="button"
                       onClick={(e) => toggleUpvote(e, lead.id)}
@@ -427,7 +587,7 @@ export function DiscoverClient({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-[11px] font-bold text-flame">
-                            #01 LEAD THREAD
+                            #01 LEAD
                           </span>
                           <span
                             className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide"
@@ -438,7 +598,14 @@ export function DiscoverClient({
                           >
                             {lead.category}
                           </span>
-                          <span className="font-mono text-[11px] text-muted">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{
+                                backgroundColor:
+                                  SOURCE_DOT_COLOR[lead.sourceName] ?? "#85827A",
+                              }}
+                            />
                             {lead.sourceName} · {lead.domain}
                           </span>
                         </div>
@@ -460,18 +627,17 @@ export function DiscoverClient({
                         </button>
                       </div>
 
-                      <h1 className="font-serif text-2xl sm:text-[30px] font-medium text-ink leading-[1.15]">
+                      <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink leading-[1.15]">
                         <Link
                           href={`/story/${lead.slug}`}
                           className="hover:text-flame transition-colors"
                         >
                           {lead.title}
                         </Link>
-                      </h1>
+                      </h2>
 
                       <p className="text-sm text-muted leading-relaxed">{lead.summary}</p>
 
-                      {/* Verifiable Stats + Actions */}
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                         <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-muted">
                           {renderSourceStat(lead) && (
@@ -513,7 +679,6 @@ export function DiscoverClient({
                         </div>
                       </div>
 
-                      {/* Top Community Comment Preview */}
                       {initialCommentPreviews[lead.id] && (
                         <Link
                           href={`/story/${lead.slug}#forum`}
@@ -564,7 +729,6 @@ export function DiscoverClient({
                         className="p-3.5 sm:px-4 sm:py-3.5 hover:bg-canvas/70 transition-colors"
                       >
                         <div className="flex items-start gap-3">
-                          {/* Rank + Interactive Vote Button */}
                           <div className="shrink-0 flex items-center gap-2 pt-0.5">
                             <span className="font-mono text-[11px] text-subtle w-5 text-right tabular-nums">
                               {String(rank).padStart(2, "0")}
@@ -587,10 +751,9 @@ export function DiscoverClient({
                             </button>
                           </div>
 
-                          {/* Thread Details */}
                           <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex items-start justify-between gap-2">
-                              <h2 className="text-[15px] font-semibold text-ink leading-snug">
+                              <h3 className="text-[15px] font-semibold text-ink leading-snug">
                                 <Link
                                   href={`/story/${story.slug}`}
                                   className="hover:text-flame transition-colors"
@@ -605,7 +768,7 @@ export function DiscoverClient({
                                 >
                                   ({story.domain})
                                 </a>
-                              </h2>
+                              </h3>
 
                               <button
                                 type="button"
@@ -622,7 +785,6 @@ export function DiscoverClient({
                               </button>
                             </div>
 
-                            {/* Thread Metadata Strip */}
                             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
                               <span
                                 className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold"
@@ -634,7 +796,14 @@ export function DiscoverClient({
                                 {story.category}
                               </span>
 
-                              <span className="font-mono text-[11px] text-subtle">
+                              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-subtle">
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full"
+                                  style={{
+                                    backgroundColor:
+                                      SOURCE_DOT_COLOR[story.sourceName] ?? "#85827A",
+                                  }}
+                                />
                                 {story.sourceName}
                               </span>
 
@@ -682,7 +851,6 @@ export function DiscoverClient({
                               </button>
                             </div>
 
-                            {/* Inline Comment Preview Snippet if thread has active discussion */}
                             {preview && !briefOpen && (
                               <Link
                                 href={`/story/${story.slug}#forum`}
@@ -697,7 +865,6 @@ export function DiscoverClient({
                               </Link>
                             )}
 
-                            {/* Inline Expandable Brief Drawer */}
                             {briefOpen && (
                               <div className="mt-2 p-3 rounded-md bg-surface-2 border border-line space-y-2 text-xs">
                                 <p className="text-ink leading-relaxed">{story.summary}</p>
@@ -736,6 +903,18 @@ export function DiscoverClient({
                     );
                   })}
                 </section>
+              )}
+
+              {remainingCount > 0 && (
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((c) => c + 20)}
+                    className="px-4 py-2 rounded-md border border-line bg-surface text-xs font-semibold text-ink hover:border-line-strong transition-colors"
+                  >
+                    Show more threads ({remainingCount} remaining)
+                  </button>
+                </div>
               )}
             </>
           )}
@@ -805,23 +984,23 @@ export function DiscoverClient({
           {/* Live Community Poll */}
           {initialPolls[0] && <PollCard initialPoll={initialPolls[0]} />}
 
-          {/* Real Topic Ledger (Actual SQLite Counts) */}
+          {/* Live API Sources Breakdown */}
           <section className="rounded-lg border border-line bg-surface p-4 shadow-wire space-y-3">
             <div className="flex items-center justify-between border-b border-line pb-2">
               <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-ink">
-                Topics by Activity
+                Live API Feeds
               </h2>
               <span className="font-mono text-[10px] text-subtle">Click to filter</span>
             </div>
 
             <div className="space-y-1">
-              {topicIndex.map(({ cat, threads, replies }) => {
-                const active = category === cat;
+              {sourceBreakdown.map((src) => {
+                const active = sourceFilter === src.key;
                 return (
                   <button
-                    key={cat}
+                    key={src.key}
                     type="button"
-                    onClick={() => setCategory(active ? "All" : cat)}
+                    onClick={() => setSourceFilter(active ? "All" : src.key)}
                     className={cn(
                       "w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs transition-colors",
                       active
@@ -832,9 +1011,9 @@ export function DiscoverClient({
                     <span className="flex items-center gap-2">
                       <span
                         className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: CATEGORY_STYLE[cat].accent }}
+                        style={{ backgroundColor: src.color }}
                       />
-                      <span>{cat}</span>
+                      <span>{src.key}</span>
                     </span>
                     <span
                       className={cn(
@@ -842,7 +1021,7 @@ export function DiscoverClient({
                         active ? "text-canvas/80" : "text-muted"
                       )}
                     >
-                      {threads} threads · {replies} replies
+                      {src.count} threads
                     </span>
                   </button>
                 );

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
 import { CATEGORY_STYLE } from "@/lib/constants";
@@ -89,6 +89,10 @@ function buildIntelligenceProfile(
     ? `Live GitHub velocity: ${repoStats.stars.toLocaleString()} stars (${repoStats.language || "Multi-language"}).`
     : repoStats.hnScore
     ? `Ranked on Hacker News with ${repoStats.hnScore} points and ${repoStats.hnComments ?? 0} community replies.`
+    : repoStats.lobstersScore
+    ? `Discussed on Lobsters with ${repoStats.lobstersScore} points and ${repoStats.lobstersComments ?? 0} replies.`
+    : repoStats.paperId
+    ? `Indexed on Hugging Face Daily Papers (arXiv:${repoStats.paperId})${repoStats.hfUpvotes ? ` with ${repoStats.hfUpvotes} upvotes` : ""}.`
     : `Surfaced live via ${sourceName} in ${CATEGORY_STYLE[category].label}.`;
 
   const bullByCategory: Record<StoryCategory, string> = {
@@ -117,7 +121,6 @@ function buildIntelligenceProfile(
     bullets: [
       cleanSummary.slice(0, 155) + (cleanSummary.length > 155 ? "..." : ""),
       statsLine,
-      bullByCategory[category],
     ],
     whyItMatters: statsLine,
     bullCase: bullByCategory[category],
@@ -136,6 +139,8 @@ export interface NormalizedLiveStory {
   upvotes: number;
   repoStats: RepoStats;
   publishedAt: string;
+  bullets?: string[];
+  bodyText?: string;
 }
 
 export async function fetchHackerNewsStories(
@@ -316,9 +321,290 @@ export async function fetchDevToStories(
   return out;
 }
 
+export async function fetchLobstersStories(
+  fetchFn: typeof fetch = fetch,
+  limit = 6
+): Promise<NormalizedLiveStory[]> {
+  const res = await fetchFn("https://lobste.rs/hottest.json", {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": "KyberNews/1.0",
+    },
+    signal: AbortSignal.timeout(5000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Lobsters status ${res.status}`);
+
+  const rows = (await res.json()) as Array<{
+    short_id?: string;
+    title?: string;
+    url?: string;
+    comments_url?: string;
+    score?: number;
+    comment_count?: number;
+    description_plain?: string;
+    submitter_user?: string;
+    tags?: string[];
+    created_at?: string;
+  }>;
+
+  const out: NormalizedLiveStory[] = [];
+  for (const row of rows) {
+    if (!row.title) continue;
+    const url = row.url && isSafeHttpUrl(row.url) ? row.url : row.comments_url;
+    if (!url || !isSafeHttpUrl(url)) continue;
+
+    const cleanTitle = stripHtml(row.title);
+    const score = Number(row.score ?? 15);
+    const comments = Number(row.comment_count ?? 0);
+    const desc = stripHtml(row.description_plain || "").slice(0, 220);
+
+    out.push({
+      title: cleanTitle,
+      summary:
+        desc ||
+        `Ranked on Lobsters (${score} pts, ${comments} replies${row.tags?.length ? ` · ${row.tags.slice(0, 3).join(", ")}` : ""}).`,
+      sourceName: "Lobsters",
+      sourceUrl: url,
+      author: row.submitter_user || "Lobsters",
+      category: classifyStoryCategory(cleanTitle, row.tags ?? ["dev"]),
+      upvotes: Math.max(14, score * 2),
+      repoStats: {
+        lobstersScore: score,
+        lobstersComments: comments,
+      },
+      publishedAt: row.created_at || new Date().toISOString(),
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+export async function fetchHuggingFacePapers(
+  fetchFn: typeof fetch = fetch,
+  limit = 6
+): Promise<NormalizedLiveStory[]> {
+  const res = await fetchFn(
+    `https://huggingface.co/api/daily_papers?limit=${Math.min(limit, 12)}`,
+    {
+      headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+      signal: AbortSignal.timeout(5500),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) throw new Error(`HF Papers status ${res.status}`);
+
+  const rows = (await res.json()) as Array<{
+    title?: string;
+    summary?: string;
+    publishedAt?: string;
+    numComments?: number;
+    paper?: {
+      id?: string;
+      title?: string;
+      summary?: string;
+      ai_summary?: string;
+      ai_keywords?: string[];
+      upvotes?: number;
+      publishedAt?: string;
+      authors?: Array<{ name?: string }>;
+    };
+  }>;
+
+  const out: NormalizedLiveStory[] = [];
+  for (const row of rows) {
+    const paper = row.paper;
+    const paperId = paper?.id;
+    const rawTitle = paper?.title || row.title;
+    if (!paperId || !rawTitle) continue;
+
+    const url = `https://huggingface.co/papers/${encodeURIComponent(paperId)}`;
+    if (!isSafeHttpUrl(url)) continue;
+
+    const cleanTitle = stripHtml(rawTitle);
+    const aiSummary = stripHtml(paper?.ai_summary || "");
+    const rawSummary = stripHtml(paper?.summary || row.summary || "");
+    const summary = (aiSummary || rawSummary).slice(0, 260);
+    const firstAuthor = paper?.authors?.[0]?.name;
+    const authorLabel =
+      firstAuthor && (paper?.authors?.length ?? 0) > 1
+        ? `${firstAuthor} et al.`
+        : firstAuthor || "HF Research";
+    const hfUpvotes = Number(paper?.upvotes ?? 0);
+    const hfComments = Number(row.numComments ?? 0);
+    const keywords = (paper?.ai_keywords ?? []).slice(0, 4);
+
+    out.push({
+      title: cleanTitle,
+      summary: summary || "Daily featured AI research preprint on Hugging Face Papers.",
+      sourceName: "Hugging Face Papers",
+      sourceUrl: url,
+      author: authorLabel,
+      category: "AI",
+      upvotes: Math.max(22, hfUpvotes > 0 ? hfUpvotes * 3 : 28),
+      repoStats: {
+        hfUpvotes,
+        hfComments,
+        paperId,
+      },
+      publishedAt: row.publishedAt || paper?.publishedAt || new Date().toISOString(),
+      bullets: [
+        aiSummary || summary.slice(0, 155),
+        keywords.length > 0
+          ? `Key concepts: ${keywords.join(", ")}.`
+          : `Research preprint indexed as arXiv:${paperId}.`,
+      ].filter(Boolean),
+      bodyText: rawSummary ? rawSummary.slice(0, 900) : summary,
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+export async function fetchSpaceflightNews(
+  fetchFn: typeof fetch = fetch,
+  limit = 5
+): Promise<NormalizedLiveStory[]> {
+  const res = await fetchFn(
+    `https://api.spaceflightnewsapi.net/v4/articles/?limit=${Math.min(limit, 10)}`,
+    {
+      headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+      signal: AbortSignal.timeout(5500),
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) throw new Error(`Spaceflight status ${res.status}`);
+
+  const data = (await res.json()) as {
+    results?: Array<{
+      title?: string;
+      url?: string;
+      news_site?: string;
+      summary?: string;
+      published_at?: string;
+      authors?: Array<{ name?: string }>;
+    }>;
+  };
+
+  const out: NormalizedLiveStory[] = [];
+  for (const item of data.results ?? []) {
+    if (!item.title || !item.url || !isSafeHttpUrl(item.url)) continue;
+    const cleanTitle = stripHtml(item.title);
+    const cleanSummary = stripHtml(item.summary || "").slice(0, 240);
+    const site = item.news_site || "Spaceflight News";
+    const author = item.authors?.[0]?.name || site;
+
+    out.push({
+      title: cleanTitle,
+      summary: cleanSummary || `Aerospace & deep-tech dispatch published via ${site}.`,
+      sourceName: "Spaceflight News",
+      sourceUrl: item.url,
+      author,
+      category: classifyStoryCategory(cleanTitle, ["space", "science", site]),
+      upvotes: 32,
+      repoStats: {},
+      publishedAt: item.published_at || new Date().toISOString(),
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+async function syncYahooEquities(
+  fetchFn: typeof fetch = fetch
+): Promise<{ updated: number; error?: string }> {
+  const symbols: Array<{ dbSymbol: string; yahooSymbol: string }> = [
+    { dbSymbol: "NVDA", yahooSymbol: "NVDA" },
+    { dbSymbol: "AAPL", yahooSymbol: "AAPL" },
+    { dbSymbol: "MSFT", yahooSymbol: "MSFT" },
+  ];
+
+  const { db } = getDb();
+  const now = new Date().toISOString();
+  let updated = 0;
+
+  await Promise.all(
+    symbols.map(async ({ dbSymbol, yahooSymbol }) => {
+      try {
+        const res = await fetchFn(
+          `https://query1.finance.yahoo.com/v8/finance/chart/${yahooSymbol}?interval=1d&range=5d`,
+          {
+            headers: { "User-Agent": "KyberNews/1.0" },
+            signal: AbortSignal.timeout(5000),
+            cache: "no-store",
+          }
+        );
+        if (!res.ok) return;
+        const payload = (await res.json()) as {
+          chart?: {
+            result?: Array<{
+              meta?: {
+                regularMarketPrice?: number;
+                regularMarketChangePercent?: number;
+                chartPreviousClose?: number;
+              };
+              indicators?: {
+                quote?: Array<{ close?: Array<number | null> }>;
+              };
+            }>;
+          };
+        };
+
+        const result = payload.chart?.result?.[0];
+        const meta = result?.meta;
+        if (!meta || typeof meta.regularMarketPrice !== "number") return;
+
+        const price = Number(meta.regularMarketPrice.toFixed(2));
+        const rawChange =
+          typeof meta.regularMarketChangePercent === "number"
+            ? meta.regularMarketChangePercent
+            : meta.chartPreviousClose
+            ? ((price - meta.chartPreviousClose) / meta.chartPreviousClose) * 100
+            : 0;
+        const changePct = Number(rawChange.toFixed(2));
+
+        const rawCloses = (result?.indicators?.quote?.[0]?.close ?? []).filter(
+          (v): v is number => typeof v === "number" && Number.isFinite(v)
+        );
+        const sparkline =
+          rawCloses.length >= 2
+            ? rawCloses.map((v) => Number(v.toFixed(2)))
+            : [price];
+
+        const existing = db
+          .select()
+          .from(schema.marketSnapshots)
+          .where(eq(schema.marketSnapshots.symbol, dbSymbol))
+          .get();
+
+        if (existing) {
+          db.update(schema.marketSnapshots)
+            .set({
+              price,
+              changePct,
+              sparklineJson: JSON.stringify(sparkline.slice(-7)),
+              isLive: true,
+              updatedAt: now,
+            })
+            .where(eq(schema.marketSnapshots.id, existing.id))
+            .run();
+          updated += 1;
+        }
+      } catch {
+        // Keep existing snapshot on upstream error.
+      }
+    })
+  );
+
+  return { updated };
+}
+
 export async function syncLiveMarkets(
   fetchFn: typeof fetch = fetch
 ): Promise<{ updated: number; error?: string }> {
+  let cryptoUpdated = 0;
+  let cryptoErr: string | undefined;
+
   try {
     const res = await fetchFn(
       "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true",
@@ -338,7 +624,6 @@ export async function syncLiveMarkets(
 
     const { db } = getDb();
     const now = new Date().toISOString();
-    let updated = 0;
 
     for (const m of mapping) {
       const quote = data[m.id];
@@ -385,16 +670,19 @@ export async function syncLiveMarkets(
           })
           .where(eq(schema.marketSnapshots.id, existing.id))
           .run();
-        updated += 1;
+        cryptoUpdated += 1;
       }
     }
-    return { updated };
   } catch (err: unknown) {
-    return {
-      updated: 0,
-      error: err instanceof Error ? err.message : "Market sync unavailable",
-    };
+    cryptoErr = err instanceof Error ? err.message : "Crypto sync unavailable";
   }
+
+  const eqRes = await syncYahooEquities(fetchFn);
+  const totalUpdated = cryptoUpdated + eqRes.updated;
+  return {
+    updated: totalUpdated,
+    error: totalUpdated === 0 ? cryptoErr || "Market sync unavailable" : undefined,
+  };
 }
 
 export async function syncLiveEverything(
@@ -402,66 +690,56 @@ export async function syncLiveEverything(
 ): Promise<{
   insertedStories: number;
   updatedMarkets: number;
-  sources: Array<{ source: string; count: number; status: string; message: string }>;
+  sources: Array<{ source: string; label: string; count: number; status: string; message: string }>;
 }> {
   const { db } = getDb();
   const now = new Date().toISOString();
-  const sources: Array<{ source: string; count: number; status: string; message: string }> = [];
   const incoming: NormalizedLiveStory[] = [];
 
-  try {
-    const hn = await fetchHackerNewsStories(fetchFn, 8);
-    incoming.push(...hn);
-    sources.push({
-      source: "hn",
-      count: hn.length,
-      status: "ok",
-      message: `Fetched ${hn.length} live stories from Hacker News`,
-    });
-  } catch (err: unknown) {
-    sources.push({
-      source: "hn",
-      count: 0,
-      status: "fallback",
-      message: err instanceof Error ? err.message : "HN fetch skipped",
-    });
-  }
+  const fetchers: Array<{
+    key: string;
+    label: string;
+    run: () => Promise<NormalizedLiveStory[]>;
+  }> = [
+    { key: "hn", label: "Hacker News", run: () => fetchHackerNewsStories(fetchFn, 8) },
+    { key: "github", label: "GitHub Trending", run: () => fetchGitHubTrendingRepos(fetchFn, 5) },
+    { key: "lobsters", label: "Lobsters", run: () => fetchLobstersStories(fetchFn, 6) },
+    { key: "hf", label: "HF Papers", run: () => fetchHuggingFacePapers(fetchFn, 6) },
+    { key: "spaceflight", label: "Spaceflight", run: () => fetchSpaceflightNews(fetchFn, 5) },
+    { key: "devto", label: "DEV", run: () => fetchDevToStories(fetchFn, 5) },
+  ];
 
-  try {
-    const gh = await fetchGitHubTrendingRepos(fetchFn, 5);
-    incoming.push(...gh);
-    sources.push({
-      source: "github",
-      count: gh.length,
-      status: "ok",
-      message: `Fetched ${gh.length} breakout repos from GitHub`,
-    });
-  } catch (err: unknown) {
-    sources.push({
-      source: "github",
-      count: 0,
-      status: "fallback",
-      message: err instanceof Error ? err.message : "GitHub fetch skipped",
-    });
-  }
+  const settled = await Promise.allSettled(fetchers.map((f) => f.run()));
+  const sources: Array<{
+    source: string;
+    label: string;
+    count: number;
+    status: string;
+    message: string;
+  }> = [];
 
-  try {
-    const devto = await fetchDevToStories(fetchFn, 5);
-    incoming.push(...devto);
-    sources.push({
-      source: "devto",
-      count: devto.length,
-      status: "ok",
-      message: `Fetched ${devto.length} live articles from DEV Community`,
-    });
-  } catch (err: unknown) {
-    sources.push({
-      source: "devto",
-      count: 0,
-      status: "fallback",
-      message: err instanceof Error ? err.message : "Dev.to fetch skipped",
-    });
-  }
+  settled.forEach((result, idx) => {
+    const meta = fetchers[idx];
+    if (result.status === "fulfilled") {
+      incoming.push(...result.value);
+      sources.push({
+        source: meta.key,
+        label: meta.label,
+        count: result.value.length,
+        status: "ok",
+        message: `Fetched ${result.value.length} items from ${meta.label}`,
+      });
+    } else {
+      sources.push({
+        source: meta.key,
+        label: meta.label,
+        count: 0,
+        status: "fallback",
+        message:
+          result.reason instanceof Error ? result.reason.message : `${meta.label} skipped`,
+      });
+    }
+  });
 
   const existingUrls = new Set(
     db
@@ -502,6 +780,7 @@ export async function syncLiveEverything(
       item.repoStats,
       item.upvotes
     );
+    const bullets = item.bullets && item.bullets.length > 0 ? item.bullets : intel.bullets;
 
     const bullishBase = Math.max(8, Math.floor(item.upvotes * 0.28));
     const skepticBase = Math.max(3, Math.floor(bullishBase * 0.34));
@@ -511,18 +790,18 @@ export async function syncLiveEverything(
         slug,
         title: item.title,
         summary: item.summary,
-        crispyTakeJson: JSON.stringify(intel.bullets),
+        crispyTakeJson: JSON.stringify(bullets),
         whyItMatters: intel.whyItMatters,
         bullCase: intel.bullCase,
         bearCase: intel.bearCase,
         signalScore: intel.signalScore,
-        body: `${item.summary}\n\nBull Case: ${intel.bullCase}\n\nBear Case: ${intel.bearCase}\n\nSource: ${item.sourceName} (${item.sourceUrl})`,
+        body: item.bodyText || `${item.summary}\n\nIndexed live from ${item.sourceName}.`,
         category: item.category,
         sourceName: item.sourceName,
         sourceUrl: item.sourceUrl,
         domain: extractDomain(item.sourceUrl),
         author: item.author,
-        readMinutes: 2,
+        readMinutes: item.bodyText && item.bodyText.length > 450 ? 3 : 2,
         coverVariant,
         isFeatured: false,
         isBreaking: true,
@@ -543,10 +822,11 @@ export async function syncLiveEverything(
 
   const mkt = await syncLiveMarkets(fetchFn);
   sources.push({
-    source: "coingecko",
+    source: "markets",
+    label: "Live Markets",
     count: mkt.updated,
     status: mkt.error ? "fallback" : "ok",
-    message: mkt.error || `Updated ${mkt.updated} live crypto tickers`,
+    message: mkt.error || `Updated ${mkt.updated} live crypto & equity tickers`,
   });
 
   db.insert(schema.syncRuns)
@@ -563,5 +843,49 @@ export async function syncLiveEverything(
     insertedStories,
     updatedMarkets: mkt.updated,
     sources,
+  };
+}
+
+let activeSyncPromise: Promise<{
+  insertedStories: number;
+  updatedMarkets: number;
+  sources: Array<{ source: string; label: string; count: number; status: string; message: string }>;
+}> | null = null;
+
+export async function syncLiveIfStale(maxAgeMs = 180_000): Promise<{
+  triggered: boolean;
+  insertedStories: number;
+  updatedMarkets: number;
+  lastSyncedAt: string;
+}> {
+  const { db } = getDb();
+  const last = db
+    .select()
+    .from(schema.syncRuns)
+    .orderBy(desc(schema.syncRuns.id))
+    .limit(1)
+    .get();
+
+  const lastMs = last?.createdAt ? new Date(last.createdAt).getTime() : 0;
+  if (last && Date.now() - lastMs < maxAgeMs) {
+    return {
+      triggered: false,
+      insertedStories: 0,
+      updatedMarkets: 0,
+      lastSyncedAt: last.createdAt,
+    };
+  }
+
+  if (!activeSyncPromise) {
+    activeSyncPromise = syncLiveEverything().finally(() => {
+      activeSyncPromise = null;
+    });
+  }
+  const result = await activeSyncPromise;
+  return {
+    triggered: true,
+    insertedStories: result.insertedStories,
+    updatedMarkets: result.updatedMarkets,
+    lastSyncedAt: new Date().toISOString(),
   };
 }

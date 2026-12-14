@@ -1,4 +1,5 @@
 import {
+  getLastSyncInfo,
   getMarketSnapshots,
   getPolls,
   getRecentForumHighlights,
@@ -13,12 +14,13 @@ export const dynamic = "force-dynamic";
 
 export default function HomePage() {
   const readerId = getReaderIdFromCookies();
-  const stories = getStories({ sort: "trending", limit: 45, readerId });
+  const stories = getStories({ sort: "trending", limit: 80, readerId });
   const markets = getMarketSnapshots();
   const polls = getPolls(readerId);
   const watchlist = getWatchlist(readerId);
   const highlights = getRecentForumHighlights(6);
   const commentPreviews = getTopCommentPreviews();
+  const syncInfo = getLastSyncInfo();
 
   return (
     <DiscoverClient
@@ -28,6 +30,7 @@ export default function HomePage() {
       initialWatchlist={watchlist}
       initialHighlights={highlights}
       initialCommentPreviews={commentPreviews}
+      initialLastSyncedAt={syncInfo.lastSyncedAt}
     />
   );
 }

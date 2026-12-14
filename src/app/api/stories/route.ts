@@ -15,6 +15,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category") ?? undefined;
+    const source = searchParams.get("source") ?? undefined;
     const sortParam = searchParams.get("sort");
     const sort =
       sortParam === "latest" || sortParam === "discussed" || sortParam === "signal"
@@ -23,10 +24,10 @@ export async function GET(request: Request) {
     const query = searchParams.get("q") ?? undefined;
     const rawLimit = Number(searchParams.get("limit"));
     const limit =
-      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 80;
+      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 120) : 80;
     const readerId = getReaderIdFromCookies();
 
-    const items = getStories({ category, sort, query, limit, readerId });
+    const items = getStories({ category, source, sort, query, limit, readerId });
     return NextResponse.json({ items, stories: items });
   } catch (err: unknown) {
     return internalError("GET /api/stories", err, "Failed to load threads.");

@@ -7,13 +7,13 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Markets",
-  description: "Live CoinGecko crypto quotes, snapshots, and market-moving threads.",
+  description: "Live CoinGecko crypto and Yahoo Finance equity quotes paired with capital threads.",
 };
 
 export default function MarketsPage() {
   const readerId = getReaderIdFromCookies();
   const markets = getMarketSnapshots();
-  const stories = getStories({ sort: "trending", limit: 20, readerId }).filter(
+  const stories = getStories({ sort: "trending", limit: 24, readerId }).filter(
     (s) => s.category === "Markets" || s.category === "Tech" || s.category === "AI"
   );
 
@@ -29,7 +29,7 @@ export default function MarketsPage() {
           </h1>
         </div>
         <p className="text-xs sm:text-sm text-muted max-w-md">
-          Live CoinGecko cryptocurrency pricing paired with stored semiconductor &amp; index snapshots.
+          Live CoinGecko cryptocurrency pricing paired with live NVDA, AAPL &amp; MSFT equity quotes.
         </p>
       </header>
 

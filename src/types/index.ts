@@ -27,6 +27,19 @@ export interface RepoStats {
   hnScore?: number;
   hnComments?: number;
   devReactions?: number;
+  lobstersScore?: number;
+  lobstersComments?: number;
+  hfUpvotes?: number;
+  hfComments?: number;
+  paperId?: string;
+}
+
+export interface SyncSourceStatus {
+  source: string;
+  label: string;
+  count: number;
+  status: "ok" | "fallback";
+  message: string;
 }
 
 export interface StoryRecord {

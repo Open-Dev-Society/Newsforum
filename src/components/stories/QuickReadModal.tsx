@@ -76,6 +76,26 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
                 </span>
               </>
             )}
+            {story.repoStats?.hnScore && (
+              <>
+                <span>·</span>
+                <span className="text-ink font-semibold">{story.repoStats.hnScore} HN pts</span>
+              </>
+            )}
+            {story.repoStats?.lobstersScore && (
+              <>
+                <span>·</span>
+                <span className="text-ink font-semibold">
+                  {story.repoStats.lobstersScore} Lobsters pts
+                </span>
+              </>
+            )}
+            {story.repoStats?.paperId && (
+              <>
+                <span>·</span>
+                <span className="text-ink font-semibold">arXiv:{story.repoStats.paperId}</span>
+              </>
+            )}
           </div>
 
           <p className="text-sm sm:text-base text-muted leading-relaxed">{story.summary}</p>

@@ -8,7 +8,7 @@ export function Footer() {
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
           <span className="font-bold text-ink">KYBER</span>
           <span>·</span>
-          <span>Live Sources: Hacker News · GitHub · DEV · CoinGecko</span>
+          <span>Live Sources: HN · GitHub · Lobsters · HF Papers · Spaceflight · DEV · CoinGecko · Yahoo Finance</span>
         </div>
 
         <div className="flex items-center gap-4 text-xs">

@@ -43,6 +43,7 @@ export function MarketsClient({
 }) {
   const [markets, setMarkets] = useState(initialMarkets);
   const [stories, setStories] = useState(initialStories);
+  const [assetFilter, setAssetFilter] = useState<"all" | "crypto" | "equities">("all");
   const [syncing, setSyncing] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
 
@@ -61,8 +62,9 @@ export function MarketsClient({
             )
           );
         }
+        window.dispatchEvent(new CustomEvent("openforum:feed-updated", { detail: data }));
         setStatusMsg(
-          `Synced ${data.updatedMarkets ?? 0} live CoinGecko quotes at ${new Date().toLocaleTimeString()}`
+          `Synced ${data.updatedMarkets ?? 0} live quotes at ${new Date().toLocaleTimeString()}`
         );
       }
     } finally {
@@ -70,12 +72,44 @@ export function MarketsClient({
     }
   };
 
+  const visibleMarkets = markets.filter((m) => {
+    if (assetFilter === "crypto") return m.kind === "crypto";
+    if (assetFilter === "equities") return m.kind !== "crypto";
+    return true;
+  });
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-mono text-xs text-muted">
-          {statusMsg || "Crypto tickers sync via CoinGecko API; non-crypto rows show stored snapshots."}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-md border border-line bg-surface p-0.5">
+            {(
+              [
+                { key: "all", label: "All Assets" },
+                { key: "crypto", label: "Crypto" },
+                { key: "equities", label: "Tech Equities" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setAssetFilter(tab.key)}
+                className={cn(
+                  "px-2.5 py-1 rounded text-[11px] font-medium transition-colors",
+                  assetFilter === tab.key
+                    ? "bg-ink text-canvas font-semibold"
+                    : "text-muted hover:text-ink"
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <span className="font-mono text-xs text-muted">
+            {statusMsg || "CoinGecko + Yahoo Finance live feeds"}
+          </span>
+        </div>
+
         <button
           type="button"
           onClick={syncNow}
@@ -89,8 +123,10 @@ export function MarketsClient({
 
       {/* Market Quote Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {markets.map((m) => {
+        {visibleMarkets.map((m) => {
           const up = m.changePct >= 0;
+          const liveLabel =
+            m.kind === "crypto" ? "CoinGecko Live" : "Yahoo Finance Live";
           return (
             <div
               key={m.id}
@@ -108,7 +144,7 @@ export function MarketsClient({
                           : "border-line bg-surface-2 text-subtle"
                       )}
                     >
-                      {m.isLive ? "CoinGecko Live" : "Snapshot"}
+                      {m.isLive ? liveLabel : "Snapshot"}
                     </span>
                   </div>
                   <p className="text-xs text-muted mt-0.5">{m.name}</p>

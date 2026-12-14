@@ -131,4 +131,93 @@ describe("Open Forum Database & Live Ingestion", () => {
     expect(btc?.price).toBe(98500);
     expect(btc?.isLive).toBe(true);
   });
+
+  it("ingests Lobsters, Hugging Face Papers, Spaceflight News, and Yahoo Finance equities", async () => {
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("lobste.rs/hottest.json")) {
+        return new Response(
+          JSON.stringify([
+            {
+              short_id: "abc123",
+              title: "Writing a Zero-Copy Ring Buffer in Zig",
+              url: "https://example.org/zig-ring",
+              score: 42,
+              comment_count: 11,
+              submitter_user: "systemsdev",
+              tags: ["zig", "systems"],
+              created_at: "2026-12-14T10:00:00Z",
+            },
+          ])
+        );
+      }
+      if (url.includes("huggingface.co/api/daily_papers")) {
+        return new Response(
+          JSON.stringify([
+            {
+              numComments: 5,
+              paper: {
+                id: "2612.99999",
+                title: "Sparse Speculative Decoding at 120 Tokens/Sec",
+                ai_summary: "Introduces sparse draft trees for faster on-device LLM decoding.",
+                ai_keywords: ["speculative decoding", "llm", "inference"],
+                upvotes: 36,
+                authors: [{ name: "Ada Researcher" }, { name: "Bob Coauthor" }],
+              },
+            },
+          ])
+        );
+      }
+      if (url.includes("spaceflightnewsapi.net/v4/articles")) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                title: "Orbital Laser Relay Completes First Cross-Link Test",
+                url: "https://example.org/orbital-laser",
+                news_site: "SpaceNews",
+                summary: "Optical inter-satellite link achieves 100 Gbps over 2,000 km.",
+                published_at: "2026-12-14T11:00:00Z",
+                authors: [{ name: "Jane Orbit" }],
+              },
+            ],
+          })
+        );
+      }
+      if (url.includes("finance.yahoo.com/v8/finance/chart/NVDA")) {
+        return new Response(
+          JSON.stringify({
+            chart: {
+              result: [
+                {
+                  meta: { regularMarketPrice: 149.25, regularMarketChangePercent: 2.4 },
+                  indicators: { quote: [{ close: [142.1, 144.8, 146.0, 149.25] }] },
+                },
+              ],
+            },
+          })
+        );
+      }
+      return new Response("{}", { status: 404 });
+    };
+
+    const res = await syncLiveEverything(mockFetch);
+    expect(res.insertedStories).toBe(3);
+    expect(res.updatedMarkets).toBe(1);
+
+    const stories = getStories({ limit: 50 });
+    const lobsters = stories.find((s) => s.sourceName === "Lobsters");
+    const hf = stories.find((s) => s.sourceName === "Hugging Face Papers");
+    const space = stories.find((s) => s.sourceName === "Spaceflight News");
+
+    expect(lobsters?.repoStats.lobstersScore).toBe(42);
+    expect(hf?.repoStats.paperId).toBe("2612.99999");
+    expect(hf?.category).toBe("AI");
+    expect(space?.category).toBe("Science");
+
+    const nvda = getMarketSnapshots().find((m) => m.symbol === "NVDA");
+    expect(nvda?.price).toBe(149.25);
+    expect(nvda?.isLive).toBe(true);
+    expect(nvda?.sparkline.length).toBe(4);
+  });
 });

@@ -98,6 +98,7 @@ function loadReaderState(readerId?: string): {
 
 export function getStories(options?: {
   category?: string;
+  source?: string;
   sort?: "trending" | "latest" | "discussed" | "signal";
   query?: string;
   limit?: number;
@@ -108,6 +109,9 @@ export function getStories(options?: {
 
   if (options?.category && options.category !== "All" && options.category !== "Trending") {
     conditions.push(eq(schema.stories.category, options.category));
+  }
+  if (options?.source && options.source !== "All") {
+    conditions.push(eq(schema.stories.sourceName, options.source));
   }
   if (options?.query && options.query.trim()) {
     const q = `%${options.query.trim()}%`;

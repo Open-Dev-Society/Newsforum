@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
+import type { MarketSnapshot } from "@/types";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { PostModal } from "@/components/layout/PostModal";
 import { ArrowRight, LogOut, Moon, Plus, RefreshCw, Search, Sun } from "lucide-react";
@@ -23,13 +24,28 @@ export function Navbar() {
   const [syncNote, setSyncNote] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [postOpen, setPostOpen] = useState(false);
+  const [ticker, setTicker] = useState<MarketSnapshot[]>([]);
   const [sessionUser, setSessionUser] = useState<{
     id: string;
     username: string;
   } | null>(null);
 
+  const loadMarkets = useCallback(async () => {
+    try {
+      const res = await fetch("/api/markets", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.markets)) setTicker(data.markets);
+      }
+    } catch {
+      // Ignore background ticker fetch errors.
+    }
+  }, []);
+
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
+    loadMarkets();
+
     fetch("/api/auth/session", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -37,15 +53,22 @@ export function Navbar() {
       })
       .catch(() => undefined);
 
+    const onFeedUpdated = () => {
+      loadMarkets();
+    };
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen((v) => !v);
       }
     };
+    window.addEventListener("openforum:feed-updated", onFeedUpdated);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    return () => {
+      window.removeEventListener("openforum:feed-updated", onFeedUpdated);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [loadMarkets]);
 
   const handleSignOut = async () => {
     await fetch("/api/auth/signout", { method: "POST" });
@@ -71,10 +94,11 @@ export function Navbar() {
       const res = await fetch("/api/sync", { method: "POST" });
       const data = await res.json();
       if (res.ok) {
+        if (Array.isArray(data.markets)) setTicker(data.markets);
         setSyncNote(
-          data.insertedStories > 0 ? `+${data.insertedStories} new` : "Synced"
+          data.insertedStories > 0 ? `+${data.insertedStories} new` : "Up to date"
         );
-        window.dispatchEvent(new CustomEvent("openforum:feed-updated"));
+        window.dispatchEvent(new CustomEvent("openforum:feed-updated", { detail: data }));
         router.refresh();
         setTimeout(() => setSyncNote(""), 3500);
       }
@@ -85,20 +109,54 @@ export function Navbar() {
 
   return (
     <>
-      {/* Obsidian Top Announcement Strip */}
+      {/* Obsidian Live Market & Wire Strip */}
       <div className="bg-[#111110] text-white/90 text-[11px] py-1.5 px-4 border-b border-white/10">
-        <div className="max-w-[1220px] mx-auto flex items-center justify-center gap-2 text-center truncate">
-          <span className="px-1.5 py-0.5 rounded bg-white/15 font-mono text-[10px] font-semibold text-white shrink-0">
-            Live
-          </span>
-          <span className="truncate text-white/80">
-            Kyber syncs Hacker News, GitHub Trending, DEV &amp; CoinGecko continuously
-          </span>
+        <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 overflow-x-auto no-scrollbar min-w-0">
+            <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded bg-white/10 font-mono text-[10px] font-semibold text-white shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D94E28] animate-pulse" />
+              LIVE WIRE
+            </span>
+
+            {ticker.length > 0 ? (
+              <div className="flex items-center gap-4 font-mono text-[11px] shrink-0">
+                {ticker.slice(0, 6).map((m) => {
+                  const up = m.changePct >= 0;
+                  return (
+                    <Link
+                      key={m.symbol}
+                      href="/markets"
+                      className="inline-flex items-center gap-1.5 text-white/85 hover:text-white transition-colors"
+                    >
+                      <span className="font-semibold text-white">{m.symbol}</span>
+                      <span className="tabular-nums text-white/75">
+                        {formatPrice(m.price)}
+                      </span>
+                      <span
+                        className={cn(
+                          "tabular-nums text-[10px] font-medium",
+                          up ? "text-emerald-400" : "text-red-400"
+                        )}
+                      >
+                        {up ? "+" : ""}
+                        {m.changePct.toFixed(2)}%
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <span className="truncate text-white/75">
+                Syncing HN, GitHub, Lobsters, HF Papers, Spaceflight, DEV &amp; Markets
+              </span>
+            )}
+          </div>
+
           <Link
             href="/markets"
-            className="inline-flex items-center gap-1 font-medium text-white hover:text-[#D94E28] transition-colors shrink-0"
+            className="hidden md:inline-flex items-center gap-1 font-mono text-[10px] text-white/75 hover:text-[#D94E28] transition-colors shrink-0"
           >
-            <span className="hidden sm:inline">View market tape</span>
+            <span>Market ledger</span>
             <ArrowRight className="w-3 h-3" />
           </Link>
         </div>
@@ -106,7 +164,7 @@ export function Navbar() {
 
       {/* Main Warm Alabaster Editorial Navbar */}
       <header className="sticky top-0 z-40 bg-canvas/95 backdrop-blur-md border-b border-line">
-        <div className="max-w-[1220px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           {/* Left: Kyber Crystal Emblem + Plain Airy Links */}
           <div className="flex items-center gap-7 min-w-0">
             <Link href="/" className="flex items-center gap-2 shrink-0 group">

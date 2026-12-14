@@ -81,6 +81,22 @@ export default function StoryPage({ params }: { params: { slug: string } }) {
               </span>
             </>
           )}
+          {story.repoStats?.lobstersScore && (
+            <>
+              <span>·</span>
+              <span className="text-ink font-semibold">
+                {story.repoStats.lobstersScore} Lobsters pts
+              </span>
+            </>
+          )}
+          {story.repoStats?.paperId && (
+            <>
+              <span>·</span>
+              <span className="text-ink font-semibold">
+                arXiv:{story.repoStats.paperId}
+              </span>
+            </>
+          )}
         </div>
 
         <h1 className="font-serif text-2xl sm:text-4xl font-medium text-ink leading-[1.14]">
@@ -108,11 +124,39 @@ export default function StoryPage({ params }: { params: { slug: string } }) {
           </div>
         )}
 
-        {story.body && (
-          <div className="space-y-3 text-sm sm:text-base text-muted leading-relaxed pt-1">
-            {story.body.split("\n\n").map((para, idx) => (
-              <p key={idx}>{para}</p>
+        {story.body &&
+          story.body
+            .split("\n\n")
+            .filter(
+              (para) =>
+                para.trim() &&
+                para.trim() !== story.summary.trim() &&
+                !para.startsWith("Indexed live from ")
+            )
+            .map((para, idx) => (
+              <p key={idx} className="text-sm sm:text-base text-muted leading-relaxed">
+                {para}
+              </p>
             ))}
+
+        {(story.bullCase || story.bearCase) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {story.bullCase && (
+              <div className="p-3.5 rounded-md border border-emerald-500/25 bg-emerald-500/5 space-y-1">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-delta-up">
+                  Builder / Bull Case
+                </div>
+                <p className="text-xs text-ink leading-relaxed">{story.bullCase}</p>
+              </div>
+            )}
+            {story.bearCase && (
+              <div className="p-3.5 rounded-md border border-red-500/25 bg-red-500/5 space-y-1">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-delta-down">
+                  Skeptic / Risk Case
+                </div>
+                <p className="text-xs text-ink leading-relaxed">{story.bearCase}</p>
+              </div>
+            )}
           </div>
         )}
 

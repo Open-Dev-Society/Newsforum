@@ -32,6 +32,7 @@ export interface RepoStats {
   hfUpvotes?: number;
   hfComments?: number;
   paperId?: string;
+  imageUrl?: string;
 }
 
 export interface SyncSourceStatus {
@@ -69,6 +70,7 @@ export interface StoryRecord {
   skepticCount: number;
   commentCount: number;
   repoStats: RepoStats;
+  imageUrl?: string | null;
   publishedAt: string;
   createdAt: string;
   myReactions?: ReactionKind[];

@@ -7,29 +7,50 @@ import type { MarketSnapshot, StoryRecord } from "@/types";
 import { cn, formatPrice, formatRelativeTime } from "@/lib/utils";
 import { ArrowUp, ArrowUpRight, MessageSquare, RefreshCw } from "lucide-react";
 
-function MiniSparkline({ data, positive }: { data: number[]; positive: boolean }) {
+function MiniSparkline({
+  symbol,
+  data,
+  positive,
+}: {
+  symbol: string;
+  data: number[];
+  positive: boolean;
+}) {
   if (data.length < 2) return null;
-  const w = 110;
-  const h = 34;
+  const w = 120;
+  const h = 40;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const range = max - min || 1;
-  const pts = data.map((v, i) => {
-    const x = (i / (data.length - 1)) * w;
-    const y = h - 4 - ((v - min) / range) * (h - 8);
-    return `${x},${y}`;
+  const coords = data.map((v, i) => {
+    const x = Number(((i / (data.length - 1)) * (w - 4) + 2).toFixed(1));
+    const y = Number((h - 6 - ((v - min) / range) * (h - 12)).toFixed(1));
+    return { x, y };
   });
+  const pts = coords.map((p) => `${p.x},${p.y}`).join(" ");
+  const last = coords[coords.length - 1];
+  const areaPts = `${coords[0].x},${h} ${pts} ${last.x},${h}`;
+  const color = positive ? "var(--delta-up)" : "var(--delta-down)";
+  const gradId = `spark-grad-${symbol}`;
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-24 h-8 overflow-visible" aria-hidden="true">
+    <svg viewBox={`0 0 ${w} ${h}`} className="w-28 h-10 overflow-visible" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={areaPts} fill={`url(#${gradId})`} />
       <polyline
         fill="none"
-        stroke={positive ? "var(--delta-up)" : "var(--delta-down)"}
+        stroke={color}
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
-        points={pts.join(" ")}
+        points={pts}
       />
+      <circle cx={last.x} cy={last.y} r="3" fill={color} />
     </svg>
   );
 }
@@ -169,7 +190,7 @@ export function MarketsClient({
                     Updated {formatRelativeTime(m.updatedAt)}
                   </div>
                 </div>
-                <MiniSparkline data={m.sparkline} positive={up} />
+                <MiniSparkline symbol={m.symbol} data={m.sparkline} positive={up} />
               </div>
             </div>
           );

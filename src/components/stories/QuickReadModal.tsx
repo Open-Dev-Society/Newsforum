@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CATEGORY_STYLE } from "@/lib/constants";
 import { formatRelativeTime } from "@/lib/utils";
 import type { StoryRecord } from "@/types";
+import { StoryImage } from "@/components/feed/StoryImage";
 import { StoryReactionBar } from "@/components/stories/StoryReactionBar";
 import { ArrowRight, ExternalLink, GitBranch, MessageSquare, X } from "lucide-react";
 
@@ -60,6 +61,14 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
         </div>
 
         <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
+          {story.imageUrl && (
+            <StoryImage
+              src={story.imageUrl}
+              alt={story.title}
+              className="h-44 w-full"
+            />
+          )}
+
           <h2 className="font-serif text-2xl sm:text-3xl text-ink leading-[1.15]">
             {story.title}
           </h2>
@@ -100,23 +109,24 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
 
           <p className="text-sm sm:text-base text-muted leading-relaxed">{story.summary}</p>
 
-          {story.crispyTake.length > 0 && (
-            <div className="p-4 rounded-md bg-canvas border border-line space-y-2">
-              <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-subtle">
-                Key Points
-              </div>
-              <ul className="space-y-1.5 text-sm text-ink">
-                {story.crispyTake.map((pt, i) => (
-                  <li key={i} className="flex items-start gap-2.5">
-                    <span className="font-mono text-xs text-flame font-semibold mt-0.5">
-                      0{i + 1}
-                    </span>
-                    <span>{pt}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {story.body &&
+            story.body
+              .split("\n\n")
+              .filter(
+                (p) =>
+                  p.trim() &&
+                  p.trim() !== story.summary.trim() &&
+                  !p.startsWith("Indexed live from ") &&
+                  !p.startsWith("Bull Case:") &&
+                  !p.startsWith("Bear Case:") &&
+                  !p.startsWith("Source:")
+              )
+              .slice(0, 3)
+              .map((para, i) => (
+                <p key={i} className="text-sm text-ink/90 leading-relaxed">
+                  {para}
+                </p>
+              ))}
 
           <div className="pt-2 border-t border-line">
             <StoryReactionBar

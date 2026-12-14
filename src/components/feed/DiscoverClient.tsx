@@ -14,6 +14,7 @@ import type {
 } from "@/types";
 import type { CommentPreview } from "@/db/queries";
 import { PulseWindow } from "@/components/feed/PulseWindow";
+import { StoryImage } from "@/components/feed/StoryImage";
 import { RadarModal } from "@/components/feed/RadarModal";
 import { QuickReadModal } from "@/components/stories/QuickReadModal";
 import { PollCard } from "@/components/polls/PollCard";
@@ -24,16 +25,18 @@ import {
   ChevronUp,
   ExternalLink,
   GitBranch,
+  LayoutGrid,
+  List,
   Mail,
   MessageSquare,
-  Radio,
   RefreshCw,
   SlidersHorizontal,
   X,
 } from "lucide-react";
 
 type FilterCategory = "All" | "My Topics" | StoryCategory;
-type SortMode = "trending" | "discussed" | "latest" | "signal";
+type SortMode = "trending" | "latest" | "discussed";
+type ViewMode = "editorial" | "compact";
 
 export interface HighlightItem {
   commentId: number;
@@ -100,13 +103,13 @@ export function DiscoverClient({
   const [category, setCategory] = useState<FilterCategory>("All");
   const [sourceFilter, setSourceFilter] = useState<string>("All");
   const [sort, setSort] = useState<SortMode>("trending");
+  const [viewMode, setViewMode] = useState<ViewMode>("editorial");
   const [search, setSearch] = useState("");
-  const [visibleCount, setVisibleCount] = useState(18);
+  const [visibleCount, setVisibleCount] = useState(19);
   const [expandedBriefs, setExpandedBriefs] = useState<Set<number>>(new Set());
   const [activeStory, setActiveStory] = useState<StoryRecord | null>(null);
   const [radarOpen, setRadarOpen] = useState(false);
 
-  const [autoLive, setAutoLive] = useState(true);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(initialLastSyncedAt);
   const [pendingStories, setPendingStories] = useState<StoryRecord[] | null>(null);
   const [pendingNewCount, setPendingNewCount] = useState(0);
@@ -157,9 +160,8 @@ export function DiscoverClient({
     return () => window.removeEventListener("openforum:feed-updated", onFeedUpdated);
   }, [refreshFromServer]);
 
-  // Automatic background live sync when stale (> 2 min) & visible
+  // Quiet background sync check when stale (> 2 min) while tab is visible
   useEffect(() => {
-    if (!autoLive) return;
     let cancelled = false;
 
     const checkLiveUpdates = async (isInitial: boolean) => {
@@ -189,7 +191,7 @@ export function DiscoverClient({
           });
         }
       } catch {
-        // Ignore transient offline errors during auto-poll.
+        // Ignore transient offline errors during background sync.
       }
     };
 
@@ -201,7 +203,7 @@ export function DiscoverClient({
       clearTimeout(initialTimer);
       clearInterval(interval);
     };
-  }, [autoLive]);
+  }, []);
 
   const applyPendingStories = () => {
     if (!pendingStories) return;
@@ -252,15 +254,12 @@ export function DiscoverClient({
       if (sort === "discussed") {
         return b.commentCount - a.commentCount || b.upvotes - a.upvotes;
       }
-      if (sort === "signal") {
-        return b.signalScore - a.signalScore || b.upvotes - a.upvotes;
-      }
       return b.upvotes + b.commentCount * 4 - (a.upvotes + a.commentCount * 4);
     });
   }, [stories, myTopicStories, category, sourceFilter, search, sort]);
 
   useEffect(() => {
-    setVisibleCount(18);
+    setVisibleCount(19);
   }, [category, sourceFilter, search, sort]);
 
   const sourceBreakdown = useMemo(() => {
@@ -371,8 +370,11 @@ export function DiscoverClient({
     }
   };
 
+  const showSpotlight = viewMode === "editorial" && filteredStories.length >= 5;
   const lead = filteredStories[0];
-  const rest = filteredStories.slice(1, visibleCount);
+  const spotlight = showSpotlight ? filteredStories.slice(1, 4) : [];
+  const listStartIdx = showSpotlight ? 4 : 1;
+  const rest = filteredStories.slice(listStartIdx, visibleCount);
   const remainingCount = Math.max(0, filteredStories.length - visibleCount);
 
   const filterTabs: Array<{ key: FilterCategory; label: string }> = [
@@ -385,28 +387,26 @@ export function DiscoverClient({
     { key: "trending", label: "Ranked" },
     { key: "latest", label: "Newest" },
     { key: "discussed", label: "Discussed" },
-    { key: "signal", label: "Signal" },
   ];
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5">
-      {/* Compact Editorial Live Newsroom Header */}
+      {/* Compact Editorial Masthead */}
       <PulseWindow
         stories={stories}
         activeSource={sourceFilter}
         lastSyncedAt={lastSyncedAt}
-        onSelectCategory={(cat) => setCategory(cat)}
         onSelectSource={(src) => setSourceFilter(src)}
       />
 
-      {/* New Live Dispatches Banner */}
+      {/* New Stories Banner */}
       {pendingNewCount > 0 && pendingStories && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg border border-flame/40 bg-flame-soft text-xs">
+        <div className="anim-fade-up flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg border border-flame/40 bg-flame-soft text-xs">
           <div className="flex items-center gap-2 font-medium text-ink">
-            <span className="w-2 h-2 rounded-full bg-flame animate-pulse shrink-0" />
+            <span className="w-2 h-2 rounded-full bg-flame shrink-0" />
             <span>
-              <strong>{pendingNewCount}</strong> new live{" "}
-              {pendingNewCount === 1 ? "dispatch" : "dispatches"} synced in the background
+              <strong>{pendingNewCount}</strong> new{" "}
+              {pendingNewCount === 1 ? "story" : "stories"} available
             </span>
           </div>
           <button
@@ -420,7 +420,7 @@ export function DiscoverClient({
         </div>
       )}
 
-      {/* Compact Forum Filter + Search + Sort + Auto-Live Bar */}
+      {/* Forum Filter + Search + Sort + View Mode Bar */}
       <section
         id="wire"
         aria-label="Forum thread controls"
@@ -435,7 +435,7 @@ export function DiscoverClient({
                 type="button"
                 onClick={() => setCategory(tab.key)}
                 className={cn(
-                  "shrink-0 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors",
+                  "shrink-0 px-3 py-1.5 rounded-md text-xs font-medium border transition-all active:scale-[0.98]",
                   active
                     ? "bg-ink text-canvas border-ink font-semibold"
                     : "bg-surface border-line text-muted hover:text-ink hover:border-line-strong"
@@ -477,7 +477,7 @@ export function DiscoverClient({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter headlines..."
               aria-label="Filter headlines"
-              className="w-full sm:w-44 px-3 py-1.5 pr-7 rounded-md bg-surface border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
+              className="w-full sm:w-48 px-3 py-1.5 pr-7 rounded-md bg-surface border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
             />
             {search && (
               <button
@@ -512,27 +512,46 @@ export function DiscoverClient({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAutoLive((v) => !v)}
-            title="Toggle automatic background live wire refresh"
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border font-mono text-[11px] font-medium transition-colors",
-              autoLive
-                ? "border-emerald-500/30 bg-emerald-500/10 text-delta-up"
-                : "border-line bg-surface text-subtle hover:text-ink"
-            )}
+          {/* Editorial vs Compact View Mode */}
+          <div
+            className="inline-flex items-center rounded-md border border-line bg-surface p-0.5"
+            role="group"
+            aria-label="Layout density"
           >
-            <Radio className={cn("w-3 h-3", autoLive && "animate-pulse")} />
-            <span>{autoLive ? "Auto Live" : "Paused"}</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("editorial")}
+              title="Editorial view with story photography"
+              className={cn(
+                "p-1.5 rounded transition-colors",
+                viewMode === "editorial"
+                  ? "bg-surface-2 text-ink"
+                  : "text-subtle hover:text-ink"
+              )}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("compact")}
+              title="Compact list view"
+              className={cn(
+                "p-1.5 rounded transition-colors",
+                viewMode === "compact"
+                  ? "bg-surface-2 text-ink"
+                  : "text-subtle hover:text-ink"
+              )}
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </section>
 
       {/* Main Two-Column Forum Architecture */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left ~68%: Ranked Forum Threads */}
-        <div className="lg:col-span-8 space-y-4 min-w-0">
+        {/* Left ~68%: Broadsheet Lead + Spotlight + Ruled Index */}
+        <div className="lg:col-span-8 space-y-5 min-w-0">
           {filteredStories.length === 0 ? (
             <div className="rounded-lg border border-line bg-surface p-8 text-center space-y-3">
               <p className="font-serif text-xl text-ink">No matching threads in this view.</p>
@@ -562,162 +581,295 @@ export function DiscoverClient({
             </div>
           ) : (
             <>
-              {/* #01 Lead Dispatch Sheet */}
+              {/* #01 Lead Broadsheet Dispatch */}
               {lead && (
-                <article className="rounded-lg border border-line border-t-2 border-t-flame bg-surface p-4 sm:p-6 shadow-wire space-y-3.5">
-                  <div className="flex items-start gap-3.5">
-                    <button
-                      type="button"
-                      onClick={(e) => toggleUpvote(e, lead.id)}
-                      aria-label={`Upvote ${lead.title}`}
-                      className={cn(
-                        "shrink-0 w-12 py-2 rounded-md border flex flex-col items-center justify-center gap-0.5 transition-colors",
-                        lead.myReactions?.includes("upvote")
-                          ? "bg-flame-soft border-flame text-flame"
-                          : "bg-canvas border-line text-muted hover:border-line-strong hover:text-ink"
-                      )}
-                    >
-                      <ArrowUp className="w-4 h-4" />
-                      <span className="font-mono text-xs font-bold tabular-nums">
-                        {lead.upvotes}
-                      </span>
-                    </button>
+                <article className="anim-fade-up rounded-lg border border-line border-t-2 border-t-flame bg-surface p-4 sm:p-6 shadow-wire space-y-4">
+                  <div className="flex flex-col md:flex-row md:items-stretch gap-4 sm:gap-5">
+                    <div className="flex items-start gap-3.5 flex-1 min-w-0">
+                      <button
+                        type="button"
+                        onClick={(e) => toggleUpvote(e, lead.id)}
+                        aria-label={`Upvote ${lead.title}`}
+                        className={cn(
+                          "shrink-0 w-12 py-2.5 rounded-md border flex flex-col items-center justify-center gap-0.5 transition-all active:scale-95",
+                          lead.myReactions?.includes("upvote")
+                            ? "bg-flame-soft border-flame text-flame"
+                            : "bg-canvas border-line text-muted hover:border-line-strong hover:text-ink"
+                        )}
+                      >
+                        <ArrowUp className="w-4 h-4" />
+                        <span className="font-mono text-xs font-bold tabular-nums">
+                          {lead.upvotes}
+                        </span>
+                      </button>
 
-                    <div className="min-w-0 flex-1 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[11px] font-bold text-flame">
-                            #01 LEAD
-                          </span>
-                          <span
-                            className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide"
-                            style={{
-                              backgroundColor: CATEGORY_STYLE[lead.category].softBg,
-                              color: CATEGORY_STYLE[lead.category].accent,
-                            }}
-                          >
-                            {lead.category}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted">
+                      <div className="min-w-0 flex-1 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[11px] font-bold text-flame">
+                              #01 LEAD
+                            </span>
                             <span
-                              className="w-1.5 h-1.5 rounded-full"
+                              className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide"
                               style={{
-                                backgroundColor:
-                                  SOURCE_DOT_COLOR[lead.sourceName] ?? "#85827A",
+                                backgroundColor: CATEGORY_STYLE[lead.category].softBg,
+                                color: CATEGORY_STYLE[lead.category].accent,
                               }}
-                            />
-                            {lead.sourceName} · {lead.domain}
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => toggleBookmark(e, lead.id)}
-                          aria-label="Toggle bookmark"
-                          className={cn(
-                            "p-1.5 rounded border transition-colors",
-                            lead.hasBookmarked
-                              ? "border-flame bg-flame-soft text-flame"
-                              : "border-line text-subtle hover:text-ink"
-                          )}
-                        >
-                          <Bookmark
-                            className={cn("w-3.5 h-3.5", lead.hasBookmarked && "fill-current")}
-                          />
-                        </button>
-                      </div>
-
-                      <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink leading-[1.15]">
-                        <Link
-                          href={`/story/${lead.slug}`}
-                          className="hover:text-flame transition-colors"
-                        >
-                          {lead.title}
-                        </Link>
-                      </h2>
-
-                      <p className="text-sm text-muted leading-relaxed">{lead.summary}</p>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                        <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-muted">
-                          {renderSourceStat(lead) && (
-                            <span className="inline-flex items-center gap-1 text-ink font-medium">
-                              {lead.repoStats?.stars && <GitBranch className="w-3 h-3" />}
-                              {renderSourceStat(lead)}
-                            </span>
-                          )}
-                          <span>·</span>
-                          <span>by {lead.author}</span>
-                          <span>·</span>
-                          <span>{formatRelativeTime(lead.publishedAt)}</span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setActiveStory(lead)}
-                            className="px-2.5 py-1 rounded border border-line bg-canvas text-xs font-medium text-ink hover:border-line-strong transition-colors"
-                          >
-                            Quick Brief
-                          </button>
-                          <a
-                            href={lead.sourceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-line bg-canvas text-xs font-medium text-muted hover:text-ink transition-colors"
-                          >
-                            <span>Source</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                          <Link
-                            href={`/story/${lead.slug}#forum`}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-ink text-canvas text-xs font-semibold hover:opacity-90 transition-opacity"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>{lead.commentCount} replies</span>
-                          </Link>
-                        </div>
-                      </div>
-
-                      {initialCommentPreviews[lead.id] && (
-                        <Link
-                          href={`/story/${lead.slug}#forum`}
-                          className="block mt-2 p-3 rounded-md bg-surface-2 border-l-2 border-l-flame hover:border-line-strong transition-colors"
-                        >
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="font-mono text-[11px] font-semibold text-ink">
-                              @{initialCommentPreviews[lead.id].authorName}
-                            </span>
-                            <span
-                              className={cn(
-                                "px-1.5 py-0.5 rounded border font-mono text-[10px] font-medium",
-                                STANCE_META[initialCommentPreviews[lead.id].stance].badge
-                              )}
                             >
-                              {initialCommentPreviews[lead.id].stance}
+                              {lead.category}
                             </span>
-                            <span className="font-mono text-[10px] text-subtle">
-                              ▲ {initialCommentPreviews[lead.id].upvotes} · Top thread reply
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted">
+                              <span
+                                className="w-1.5 h-1.5 rounded-full"
+                                style={{
+                                  backgroundColor:
+                                    SOURCE_DOT_COLOR[lead.sourceName] ?? "#85827A",
+                                }}
+                              />
+                              {lead.sourceName} · {lead.domain}
                             </span>
                           </div>
-                          <p className="text-xs text-muted line-clamp-2">
-                            “{initialCommentPreviews[lead.id].body}”
-                          </p>
-                        </Link>
+
+                          <button
+                            type="button"
+                            onClick={(e) => toggleBookmark(e, lead.id)}
+                            aria-label="Toggle bookmark"
+                            className={cn(
+                              "p-1.5 rounded border transition-colors",
+                              lead.hasBookmarked
+                                ? "border-flame bg-flame-soft text-flame"
+                                : "border-line text-subtle hover:text-ink"
+                            )}
+                          >
+                            <Bookmark
+                              className={cn("w-3.5 h-3.5", lead.hasBookmarked && "fill-current")}
+                            />
+                          </button>
+                        </div>
+
+                        <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-ink leading-[1.14]">
+                          <Link
+                            href={`/story/${lead.slug}`}
+                            className="hover:text-flame transition-colors"
+                          >
+                            {lead.title}
+                          </Link>
+                        </h2>
+
+                        <p className="text-sm text-muted leading-relaxed line-clamp-3">
+                          {lead.summary}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Genuine API Photo (only if story has one) */}
+                    {viewMode === "editorial" && lead.imageUrl && (
+                      <Link
+                        href={`/story/${lead.slug}`}
+                        className="block md:w-56 lg:w-64 shrink-0"
+                        aria-label={`Read ${lead.title}`}
+                      >
+                        <StoryImage
+                          src={lead.imageUrl}
+                          alt={lead.title}
+                          className="w-full aspect-[16/10] md:h-full"
+                        />
+                      </Link>
+                    )}
+                  </div>
+
+                  {/* Metadata & Actions Strip */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line/70">
+                    <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-muted">
+                      {renderSourceStat(lead) && (
+                        <span className="inline-flex items-center gap-1 text-ink font-medium">
+                          {lead.repoStats?.stars && <GitBranch className="w-3 h-3" />}
+                          {renderSourceStat(lead)}
+                        </span>
                       )}
+                      <span>·</span>
+                      <span>by {lead.author}</span>
+                      <span>·</span>
+                      <span>{formatRelativeTime(lead.publishedAt)}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveStory(lead)}
+                        className="px-2.5 py-1 rounded border border-line bg-canvas text-xs font-medium text-ink hover:border-line-strong transition-colors"
+                      >
+                        Quick Brief
+                      </button>
+                      <a
+                        href={lead.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-line bg-canvas text-xs font-medium text-muted hover:text-ink transition-colors"
+                      >
+                        <span>Source</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <Link
+                        href={`/story/${lead.slug}#forum`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-ink text-canvas text-xs font-semibold hover:opacity-90 transition-opacity"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span>{lead.commentCount} replies</span>
+                      </Link>
                     </div>
                   </div>
+
+                  {initialCommentPreviews[lead.id] && (
+                    <Link
+                      href={`/story/${lead.slug}#forum`}
+                      className="block p-3 rounded-md bg-surface-2 border-l-2 border-l-flame hover:border-line-strong transition-colors"
+                    >
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="font-mono text-[11px] font-semibold text-ink">
+                          @{initialCommentPreviews[lead.id].authorName}
+                        </span>
+                        <span
+                          className={cn(
+                            "px-1.5 py-0.5 rounded border font-mono text-[10px] font-medium",
+                            STANCE_META[initialCommentPreviews[lead.id].stance].badge
+                          )}
+                        >
+                          {initialCommentPreviews[lead.id].stance}
+                        </span>
+                        <span className="font-mono text-[10px] text-subtle">
+                          ▲ {initialCommentPreviews[lead.id].upvotes} · Top thread reply
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted line-clamp-2">
+                        “{initialCommentPreviews[lead.id].body}”
+                      </p>
+                    </Link>
+                  )}
                 </article>
               )}
 
-              {/* Ranked Ruled Forum Thread List (#02+) */}
+              {/* #02-#04 Featured Trio (Editorial Mode) */}
+              {spotlight.length > 0 && (
+                <section aria-label="Featured dispatches" className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {spotlight.map((story, idx) => {
+                    const rank = idx + 2;
+                    const upvoted = story.myReactions?.includes("upvote") ?? false;
+                    return (
+                      <article
+                        key={story.id}
+                        className="group rounded-lg border border-line bg-surface p-3.5 shadow-wire hover:border-line-strong hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-2.5">
+                          {story.imageUrl && (
+                            <Link href={`/story/${story.slug}`} className="block">
+                              <StoryImage
+                                src={story.imageUrl}
+                                alt={story.title}
+                                className="h-28 w-full"
+                              />
+                            </Link>
+                          )}
+
+                          <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-bold text-flame">0{rank}</span>
+                              <span
+                                className="px-1.5 py-0.5 rounded font-semibold"
+                                style={{
+                                  backgroundColor: CATEGORY_STYLE[story.category].softBg,
+                                  color: CATEGORY_STYLE[story.category].accent,
+                                }}
+                              >
+                                {story.category}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={(e) => toggleBookmark(e, story.id)}
+                              aria-label="Toggle bookmark"
+                              className={cn(
+                                "p-1 rounded text-subtle hover:text-ink transition-colors",
+                                story.hasBookmarked && "text-flame"
+                              )}
+                            >
+                              <Bookmark
+                                className={cn(
+                                  "w-3.5 h-3.5",
+                                  story.hasBookmarked && "fill-current"
+                                )}
+                              />
+                            </button>
+                          </div>
+
+                          <h3 className="font-serif text-[16px] font-medium text-ink leading-snug line-clamp-2">
+                            <Link
+                              href={`/story/${story.slug}`}
+                              className="hover:text-flame transition-colors"
+                            >
+                              {story.title}
+                            </Link>
+                          </h3>
+
+                          {!story.imageUrl && (
+                            <p className="text-xs text-muted line-clamp-3 leading-relaxed">
+                              {story.summary}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-line/70">
+                          <div className="flex items-center gap-1.5 min-w-0 font-mono text-[10px] text-subtle">
+                            <span
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{
+                                backgroundColor:
+                                  SOURCE_DOT_COLOR[story.sourceName] ?? "#85827A",
+                              }}
+                            />
+                            <span className="truncate">{story.sourceName}</span>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => toggleUpvote(e, story.id)}
+                              aria-label={`Upvote ${story.title}`}
+                              className={cn(
+                                "inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono text-[10px] font-semibold transition-colors",
+                                upvoted
+                                  ? "bg-flame-soft border-flame text-flame"
+                                  : "bg-canvas border-line text-muted hover:text-ink"
+                              )}
+                            >
+                              <ArrowUp className="w-2.5 h-2.5" />
+                              <span className="tabular-nums">{story.upvotes}</span>
+                            </button>
+
+                            <Link
+                              href={`/story/${story.slug}#forum`}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-line bg-canvas font-mono text-[10px] text-muted hover:text-ink"
+                            >
+                              <MessageSquare className="w-2.5 h-2.5" />
+                              <span>{story.commentCount}</span>
+                            </Link>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              )}
+
+              {/* Ranked Ruled Forum Thread Index */}
               {rest.length > 0 && (
                 <section
                   aria-label="Ranked forum threads"
                   className="rounded-lg border border-line bg-surface divide-y divide-line shadow-wire overflow-hidden"
                 >
                   {rest.map((story, idx) => {
-                    const rank = idx + 2;
+                    const rank = idx + listStartIdx + 1;
                     const upvoted = story.myReactions?.includes("upvote") ?? false;
                     const briefOpen = expandedBriefs.has(story.id);
                     const statText = renderSourceStat(story);
@@ -738,7 +890,7 @@ export function DiscoverClient({
                               onClick={(e) => toggleUpvote(e, story.id)}
                               aria-label={`Upvote ${story.title}`}
                               className={cn(
-                                "w-11 py-1.5 rounded border flex flex-col items-center justify-center transition-colors",
+                                "w-11 py-1.5 rounded border flex flex-col items-center justify-center transition-all active:scale-95",
                                 upvoted
                                   ? "bg-flame-soft border-flame text-flame"
                                   : "bg-canvas border-line text-muted hover:border-line-strong hover:text-ink"
@@ -898,6 +1050,20 @@ export function DiscoverClient({
                               </div>
                             )}
                           </div>
+
+                          {viewMode === "editorial" && story.imageUrl && (
+                            <Link
+                              href={`/story/${story.slug}`}
+                              className="hidden sm:block w-24 h-16 shrink-0"
+                              aria-label={story.title}
+                            >
+                              <StoryImage
+                                src={story.imageUrl}
+                                alt={story.title}
+                                className="w-full h-full"
+                              />
+                            </Link>
+                          )}
                         </div>
                       </article>
                     );
@@ -984,11 +1150,11 @@ export function DiscoverClient({
           {/* Live Community Poll */}
           {initialPolls[0] && <PollCard initialPoll={initialPolls[0]} />}
 
-          {/* Live API Sources Breakdown */}
+          {/* News Sources Breakdown */}
           <section className="rounded-lg border border-line bg-surface p-4 shadow-wire space-y-3">
             <div className="flex items-center justify-between border-b border-line pb-2">
               <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-ink">
-                Live API Feeds
+                News Sources
               </h2>
               <span className="font-mono text-[10px] text-subtle">Click to filter</span>
             </div>
@@ -1021,7 +1187,7 @@ export function DiscoverClient({
                         active ? "text-canvas/80" : "text-muted"
                       )}
                     >
-                      {src.count} threads
+                      {src.count} stories
                     </span>
                   </button>
                 );

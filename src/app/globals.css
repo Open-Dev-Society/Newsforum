@@ -55,6 +55,8 @@
 
   body {
     background-color: var(--bg-canvas);
+    background-image: radial-gradient(rgba(133, 130, 122, 0.14) 1px, transparent 0);
+    background-size: 22px 22px;
     color: var(--text-ink);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
@@ -74,103 +76,23 @@
   scrollbar-width: none;
 }
 
-@keyframes kyberFloat {
-  0%, 100% {
-    transform: translateY(0px);
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
-  50% {
-    transform: translateY(-7px);
-  }
-}
-
-@keyframes kyberPulse {
-  0%, 100% {
-    opacity: 0.78;
-    filter: drop-shadow(0 0 6px rgba(217, 78, 40, 0.35));
-  }
-  50% {
+  to {
     opacity: 1;
-    filter: drop-shadow(0 0 16px rgba(255, 122, 82, 0.75));
+    transform: translateY(0);
   }
 }
 
-@keyframes kyberOrbitCW {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes kyberOrbitCCW {
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
-}
-
-@keyframes kyberSignalFlow {
-  from {
-    stroke-dashoffset: 32;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes kyberWaveBar {
-  0%, 100% {
-    transform: scaleY(0.65);
-    opacity: 0.65;
-  }
-  50% {
-    transform: scaleY(1.25);
-    opacity: 1;
-  }
-}
-
-.anim-kyber-float {
-  animation: kyberFloat 5.2s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.anim-kyber-core {
-  animation: kyberPulse 3.4s ease-in-out infinite;
-}
-
-.anim-orbit-cw {
-  animation: kyberOrbitCW 34s linear infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.anim-orbit-ccw {
-  animation: kyberOrbitCCW 48s linear infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.anim-signal-flow {
-  animation: kyberSignalFlow 2.2s linear infinite;
-}
-
-.anim-wave-bar {
-  animation: kyberWaveBar 1.9s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
+.anim-fade-up {
+  animation: fadeSlideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .anim-kyber-float,
-  .anim-kyber-core,
-  .anim-orbit-cw,
-  .anim-orbit-ccw,
-  .anim-signal-flow,
-  .anim-wave-bar {
+  .anim-fade-up {
     animation: none !important;
   }
 }

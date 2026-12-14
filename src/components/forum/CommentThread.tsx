@@ -97,6 +97,10 @@ function CommentBranch({
               )}
             </button>
 
+            <span className="w-6 h-6 rounded-full bg-surface-2 border border-line flex items-center justify-center font-mono text-[10px] font-bold text-ink shrink-0">
+              {node.authorName.slice(0, 2).toUpperCase()}
+            </span>
+
             <span className="font-mono text-xs font-semibold text-ink">
               @{node.authorName}
             </span>
@@ -406,6 +410,24 @@ export function CommentThread({
             ))}
           </div>
         </div>
+
+        {/* Debate Stance Balance Bar */}
+        {allNodes.length > 0 && (
+          <div className="flex h-1.5 w-full rounded-full overflow-hidden bg-surface-2">
+            {COMMENT_STANCES.map((st) => {
+              const pct = Math.round((stanceTally[st] / allNodes.length) * 100);
+              if (pct <= 0) return null;
+              return (
+                <div
+                  key={st}
+                  title={`${st}: ${pct}%`}
+                  className={cn("h-full transition-all", STANCE_META[st].dot)}
+                  style={{ width: `${pct}%` }}
+                />
+              );
+            })}
+          </div>
+        )}
 
         {/* Real Comment Stance Distribution */}
         <div className="flex flex-wrap items-center gap-2">

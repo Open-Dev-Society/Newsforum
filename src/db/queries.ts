@@ -25,6 +25,7 @@ function mapStory(
   reactionsByStory?: Map<number, ReactionKind[]>,
   bookmarkedSet?: Set<number>
 ): StoryRecord {
+  const repoStats = parseJson<RepoStats>(row.repoStatsJson ?? "{}", {});
   return {
     id: row.id,
     slug: row.slug,
@@ -55,7 +56,8 @@ function mapStory(
     bullishCount: row.bullishCount,
     skepticCount: row.skepticCount ?? 0,
     commentCount: row.commentCount,
-    repoStats: parseJson<RepoStats>(row.repoStatsJson ?? "{}", {}),
+    repoStats,
+    imageUrl: repoStats.imageUrl ?? null,
     publishedAt: row.publishedAt,
     createdAt: row.createdAt,
     myReactions: reactionsByStory?.get(row.id) ?? [],

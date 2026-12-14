@@ -109,7 +109,7 @@ export function Navbar() {
 
   return (
     <>
-      {/* Obsidian Live Market & Wire Strip */}
+      {/* Obsidian Live Market & Edition Strip */}
       <div className="bg-[#111110] text-white/90 text-[11px] py-1.5 px-4 border-b border-white/10">
         <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 overflow-x-auto no-scrollbar min-w-0">
@@ -119,14 +119,14 @@ export function Navbar() {
             </span>
 
             {ticker.length > 0 ? (
-              <div className="flex items-center gap-4 font-mono text-[11px] shrink-0">
+              <div className="flex items-center divide-x divide-white/10 font-mono text-[11px] shrink-0">
                 {ticker.slice(0, 6).map((m) => {
                   const up = m.changePct >= 0;
                   return (
                     <Link
                       key={m.symbol}
                       href="/markets"
-                      className="inline-flex items-center gap-1.5 text-white/85 hover:text-white transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 first:pl-0 text-white/85 hover:text-white transition-colors"
                     >
                       <span className="font-semibold text-white">{m.symbol}</span>
                       <span className="tabular-nums text-white/75">
@@ -152,13 +152,22 @@ export function Navbar() {
             )}
           </div>
 
-          <Link
-            href="/markets"
-            className="hidden md:inline-flex items-center gap-1 font-mono text-[10px] text-white/75 hover:text-[#D94E28] transition-colors shrink-0"
-          >
-            <span>Market ledger</span>
-            <ArrowRight className="w-3 h-3" />
-          </Link>
+          <div className="hidden lg:flex items-center gap-3 shrink-0">
+            <span className="font-mono text-[10px] tracking-[0.14em] uppercase text-white/45">
+              {new Intl.DateTimeFormat("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              }).format(new Date())}
+            </span>
+            <Link
+              href="/markets"
+              className="inline-flex items-center gap-1 font-mono text-[10px] text-white/80 hover:text-[#D94E28] transition-colors"
+            >
+              <span>Markets</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
         </div>
       </div>
 

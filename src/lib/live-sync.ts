@@ -214,6 +214,72 @@ export async function fetchHackerNewsStories(
   return out;
 }
 
+export function extractOgImageFromHtml(html: string, baseUrl: string): string | undefined {
+  const metaRegex = /<meta\s+[^>]*>/gi;
+  const candidates: string[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = metaRegex.exec(html)) !== null) {
+    const tag = match[0];
+    const propMatch = tag.match(/(?:property|name)=["']([^"']+)["']/i);
+    if (!propMatch) continue;
+    const prop = propMatch[1].toLowerCase();
+    if (
+      prop !== "og:image" &&
+      prop !== "og:image:secure_url" &&
+      prop !== "twitter:image" &&
+      prop !== "twitter:image:src"
+    ) {
+      continue;
+    }
+    const contentMatch = tag.match(/content=["']([^"']+)["']/i);
+    if (contentMatch?.[1]) candidates.push(contentMatch[1].trim());
+  }
+
+  for (const raw of candidates) {
+    try {
+      const resolved = new URL(raw, baseUrl).toString();
+      if (!isSafeHttpUrl(resolved)) continue;
+      if (/\.(svg|ico)(\?|$)/i.test(resolved)) continue;
+      if (/favicon|apple-touch-icon|1x1/i.test(resolved)) continue;
+      return resolved;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+async function fetchArticleOgImage(
+  url: string,
+  fetchFn: typeof fetch = fetch
+): Promise<string | undefined> {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    if (
+      host === "news.ycombinator.com" ||
+      host === "lobste.rs" ||
+      host === "example.org"
+    ) {
+      return undefined;
+    }
+    const res = await fetchFn(url, {
+      headers: {
+        Accept: "text/html,application/xhtml+xml",
+        "User-Agent": "KyberNews/1.0",
+      },
+      signal: AbortSignal.timeout(2200),
+      cache: "no-store",
+    });
+    if (!res.ok) return undefined;
+    const ct = res.headers.get("content-type") || "";
+    if (!ct.includes("text/html") && !ct.includes("xhtml")) return undefined;
+    const html = (await res.text()).slice(0, 65_000);
+    return extractOgImageFromHtml(html, url);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function fetchGitHubTrendingRepos(
   fetchFn: typeof fetch = fetch,
   limit = 5
@@ -257,6 +323,7 @@ export async function fetchGitHubTrendingRepos(
     const stars = Number(repo.stargazers_count ?? 100);
     const forks = Number(repo.forks_count ?? 10);
     const language = repo.language || "Open Source";
+    const ogUrl = `https://opengraph.githubassets.com/1/${repo.full_name}`;
 
     out.push({
       title,
@@ -272,6 +339,7 @@ export async function fetchGitHubTrendingRepos(
         stars,
         forks,
         language,
+        imageUrl: ogUrl,
       },
       publishedAt: repo.pushed_at || new Date().toISOString(),
     });
@@ -292,6 +360,8 @@ export async function fetchDevToStories(
     title?: string;
     description?: string;
     url?: string;
+    cover_image?: string | null;
+    social_image?: string | null;
     published_at?: string;
     tag_list?: string[];
     user?: { name?: string };
@@ -304,6 +374,8 @@ export async function fetchDevToStories(
     const title = stripHtml(row.title);
     const desc = stripHtml(row.description || "");
     const reactions = Number(row.public_reactions_count ?? 25);
+    const rawImg = row.cover_image || row.social_image || "";
+    const imageUrl = rawImg && isSafeHttpUrl(rawImg) ? rawImg : undefined;
     out.push({
       title,
       summary: desc || `Popular engineering breakdown from ${row.user?.name || "DEV"}.`,
@@ -314,6 +386,7 @@ export async function fetchDevToStories(
       upvotes: Math.max(15, reactions),
       repoStats: {
         devReactions: reactions,
+        ...(imageUrl ? { imageUrl } : {}),
       },
       publishedAt: row.published_at || new Date().toISOString(),
     });
@@ -397,6 +470,7 @@ export async function fetchHuggingFacePapers(
   const rows = (await res.json()) as Array<{
     title?: string;
     summary?: string;
+    thumbnail?: string;
     publishedAt?: string;
     numComments?: number;
     paper?: {
@@ -433,6 +507,8 @@ export async function fetchHuggingFacePapers(
     const hfUpvotes = Number(paper?.upvotes ?? 0);
     const hfComments = Number(row.numComments ?? 0);
     const keywords = (paper?.ai_keywords ?? []).slice(0, 4);
+    const imageUrl =
+      row.thumbnail && isSafeHttpUrl(row.thumbnail) ? row.thumbnail : undefined;
 
     out.push({
       title: cleanTitle,
@@ -446,6 +522,7 @@ export async function fetchHuggingFacePapers(
         hfUpvotes,
         hfComments,
         paperId,
+        ...(imageUrl ? { imageUrl } : {}),
       },
       publishedAt: row.publishedAt || paper?.publishedAt || new Date().toISOString(),
       bullets: [
@@ -454,7 +531,7 @@ export async function fetchHuggingFacePapers(
           ? `Key concepts: ${keywords.join(", ")}.`
           : `Research preprint indexed as arXiv:${paperId}.`,
       ].filter(Boolean),
-      bodyText: rawSummary ? rawSummary.slice(0, 900) : summary,
+      bodyText: rawSummary ? rawSummary.slice(0, 2200) : summary,
     });
     if (out.length >= limit) break;
   }
@@ -479,6 +556,7 @@ export async function fetchSpaceflightNews(
     results?: Array<{
       title?: string;
       url?: string;
+      image_url?: string;
       news_site?: string;
       summary?: string;
       published_at?: string;
@@ -493,6 +571,8 @@ export async function fetchSpaceflightNews(
     const cleanSummary = stripHtml(item.summary || "").slice(0, 240);
     const site = item.news_site || "Spaceflight News";
     const author = item.authors?.[0]?.name || site;
+    const imageUrl =
+      item.image_url && isSafeHttpUrl(item.image_url) ? item.image_url : undefined;
 
     out.push({
       title: cleanTitle,
@@ -502,7 +582,7 @@ export async function fetchSpaceflightNews(
       author,
       category: classifyStoryCategory(cleanTitle, ["space", "science", site]),
       upvotes: 32,
-      repoStats: {},
+      repoStats: imageUrl ? { imageUrl } : {},
       publishedAt: item.published_at || new Date().toISOString(),
     });
     if (out.length >= limit) break;
@@ -741,13 +821,16 @@ export async function syncLiveEverything(
     }
   });
 
-  const existingUrls = new Set(
-    db
-      .select({ sourceUrl: schema.stories.sourceUrl })
-      .from(schema.stories)
-      .all()
-      .map((r) => r.sourceUrl)
-  );
+  const existingRows = db
+    .select({
+      id: schema.stories.id,
+      sourceUrl: schema.stories.sourceUrl,
+      repoStatsJson: schema.stories.repoStatsJson,
+    })
+    .from(schema.stories)
+    .all();
+
+  const existingByUrl = new Map(existingRows.map((r) => [r.sourceUrl, r]));
   const existingSlugs = new Set(
     db
       .select({ slug: schema.stories.slug })
@@ -756,11 +839,49 @@ export async function syncLiveEverything(
       .map((r) => r.slug)
   );
 
+  // Enrich stories without an API-provided image via lightweight og:image lookup
+  const needsOg = incoming
+    .filter((item) => !item.repoStats.imageUrl)
+    .slice(0, 10);
+  if (needsOg.length > 0) {
+    await Promise.allSettled(
+      needsOg.map(async (item) => {
+        const og = await fetchArticleOgImage(item.sourceUrl, fetchFn);
+        if (og) item.repoStats.imageUrl = og;
+      })
+    );
+  }
+
   let insertedStories = 0;
   for (let i = 0; i < incoming.length; i++) {
     const item = incoming[i];
-    if (existingUrls.has(item.sourceUrl)) continue;
-    existingUrls.add(item.sourceUrl);
+    const existing = existingByUrl.get(item.sourceUrl);
+    if (existing) {
+      if (item.repoStats.imageUrl) {
+        try {
+          const prevStats = JSON.parse(existing.repoStatsJson || "{}") as RepoStats;
+          if (!prevStats.imageUrl) {
+            db.update(schema.stories)
+              .set({
+                repoStatsJson: JSON.stringify({
+                  ...prevStats,
+                  imageUrl: item.repoStats.imageUrl,
+                }),
+              })
+              .where(eq(schema.stories.id, existing.id))
+              .run();
+          }
+        } catch {
+          // Ignore malformed json on legacy rows.
+        }
+      }
+      continue;
+    }
+    existingByUrl.set(item.sourceUrl, {
+      id: -1,
+      sourceUrl: item.sourceUrl,
+      repoStatsJson: "{}",
+    });
 
     let slug = slugify(item.title).slice(0, 64) || `story-${Date.now()}-${i}`;
     if (existingSlugs.has(slug)) {

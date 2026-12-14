@@ -8,7 +8,12 @@ import {
   getWatchlist,
   saveWatchlist,
 } from "@/db/queries";
-import { classifyStoryCategory, syncLiveEverything } from "@/lib/live-sync";
+import {
+  classifyStoryCategory,
+  extractOgImageFromHtml,
+  syncLiveEverything,
+} from "@/lib/live-sync";
+import { extractReadableFromHtml } from "@/lib/article-reader";
 
 describe("Open Forum Database & Live Ingestion", () => {
   beforeEach(() => {
@@ -156,6 +161,7 @@ describe("Open Forum Database & Live Ingestion", () => {
           JSON.stringify([
             {
               numComments: 5,
+              thumbnail: "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.99999.png",
               paper: {
                 id: "2612.99999",
                 title: "Sparse Speculative Decoding at 120 Tokens/Sec",
@@ -175,6 +181,7 @@ describe("Open Forum Database & Live Ingestion", () => {
               {
                 title: "Orbital Laser Relay Completes First Cross-Link Test",
                 url: "https://example.org/orbital-laser",
+                image_url: "https://cdn.example.org/laser-sat.jpg",
                 news_site: "SpaceNews",
                 summary: "Optical inter-satellite link achieves 100 Gbps over 2,000 km.",
                 published_at: "2026-12-14T11:00:00Z",
@@ -212,12 +219,44 @@ describe("Open Forum Database & Live Ingestion", () => {
 
     expect(lobsters?.repoStats.lobstersScore).toBe(42);
     expect(hf?.repoStats.paperId).toBe("2612.99999");
+    expect(hf?.imageUrl).toBe(
+      "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.99999.png"
+    );
     expect(hf?.category).toBe("AI");
     expect(space?.category).toBe("Science");
+    expect(space?.imageUrl).toBe("https://cdn.example.org/laser-sat.jpg");
+
+    expect(
+      extractOgImageFromHtml(
+        '<meta property="og:image" content="/assets/hero.jpg">',
+        "https://news.example.com/post"
+      )
+    ).toBe("https://news.example.com/assets/hero.jpg");
 
     const nvda = getMarketSnapshots().find((m) => m.symbol === "NVDA");
     expect(nvda?.price).toBe(149.25);
     expect(nvda?.isLive).toBe(true);
     expect(nvda?.sparkline.length).toBe(4);
+
+    const parsed = extractReadableFromHtml(`
+      <html>
+        <head>
+          <meta name="author" content="Ada Lovelace" />
+          <meta property="og:site_name" content="Systems Journal" />
+        </head>
+        <body>
+          <nav><p>Subscribe to our newsletter for updates every morning!</p></nav>
+          <article>
+            <h2>Architecture Overview</h2>
+            <p>Modern quantized inference kernels achieve high bandwidth utilization by fusing dequantization directly inside register tiles.</p>
+            <p>Benchmarks across M4 and desktop GPUs demonstrate consistent speedups over naive fp16 memory-bound baselines.</p>
+          </article>
+        </body>
+      </html>
+    `);
+    expect(parsed.author).toBe("Ada Lovelace");
+    expect(parsed.siteName).toBe("Systems Journal");
+    expect(parsed.headings).toEqual(["Architecture Overview"]);
+    expect(parsed.paragraphs.length).toBe(2);
   });
 });

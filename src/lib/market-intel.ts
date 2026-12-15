@@ -170,7 +170,79 @@ async function fetchCryptoMarketsUniverse(): Promise<MarketAssetItem[]> {
     }
     if (out.length > 0) return out;
   } catch {
-    // Fall through to Kraken ticker universe if CoinGecko is unavailable.
+    // Fall through to CoinPaprika / Kraken if CoinGecko is unavailable.
+  }
+
+  // CoinPaprika full-metrics fallback (zero API key, full mcap/1h/24h/7d/volume)
+  try {
+    const res = await fetch("https://api.coinpaprika.com/v1/tickers?limit=20", {
+      headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const rows = (await res.json()) as Array<{
+        id?: string;
+        name?: string;
+        symbol?: string;
+        rank?: number;
+        total_supply?: number;
+        last_updated?: string;
+        quotes?: {
+          USD?: {
+            price?: number;
+            volume_24h?: number;
+            market_cap?: number;
+            percent_change_1h?: number;
+            percent_change_24h?: number;
+            percent_change_7d?: number;
+            ath_price?: number;
+            percent_from_price_ath?: number;
+          };
+        };
+      }>;
+
+      const out: MarketAssetItem[] = [];
+      for (const r of rows) {
+        const q = r.quotes?.USD;
+        if (!r.symbol || !q || typeof q.price !== "number" || q.price <= 0) continue;
+        const sym = r.symbol.toUpperCase();
+        const price = Number(q.price.toFixed(q.price >= 1 ? 2 : 4));
+        const c7d = typeof q.percent_change_7d === "number" ? Number(q.percent_change_7d.toFixed(2)) : 0;
+        const c24h = typeof q.percent_change_24h === "number" ? Number(q.percent_change_24h.toFixed(2)) : 0;
+        const c1h = typeof q.percent_change_1h === "number" ? Number(q.percent_change_1h.toFixed(2)) : 0;
+        const start7d = price / (1 + c7d / 100 || 1);
+        const dayAgo = price / (1 + c24h / 100 || 1);
+        const hourAgo = price / (1 + c1h / 100 || 1);
+
+        out.push({
+          symbol: sym,
+          name: r.name || sym,
+          kind: "crypto",
+          coingeckoId: COINGECKO_ID_BY_SYMBOL.get(sym),
+          rank: r.rank ?? out.length + 1,
+          price,
+          change1h: c1h,
+          change24h: c24h,
+          change7d: c7d,
+          marketCap: typeof q.market_cap === "number" ? q.market_cap : null,
+          volume24h: typeof q.volume_24h === "number" ? q.volume_24h : null,
+          circulatingSupply: typeof r.total_supply === "number" ? r.total_supply : null,
+          ath: typeof q.ath_price === "number" ? q.ath_price : null,
+          athChangePct:
+            typeof q.percent_from_price_ath === "number"
+              ? Number(q.percent_from_price_ath.toFixed(2))
+              : null,
+          sparkline: [start7d, (start7d + dayAgo) / 2, dayAgo, hourAgo, price],
+          sourceLabel: "CoinPaprika Live",
+          isLive: true,
+          updatedAt: r.last_updated || new Date().toISOString(),
+        });
+      }
+      if (out.length > 0) return out;
+    }
+  } catch {
+    // Fall through to Kraken ticker universe.
   }
 
   // Kraken public multi-pair fallback
@@ -230,21 +302,50 @@ async function fetchCryptoMarketsUniverse(): Promise<MarketAssetItem[]> {
   return [];
 }
 
+async function fetchNasdaqMarketCap(symbol: string): Promise<number | null> {
+  try {
+    const res = await fetch(
+      `https://api.nasdaq.com/api/quote/${encodeURIComponent(symbol)}/summary?assetclass=stocks`,
+      {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "Mozilla/5.0 (compatible; KyberNews/1.0)",
+        },
+        signal: AbortSignal.timeout(3500),
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return null;
+    const payload = (await res.json()) as {
+      data?: { summaryData?: { MarketCap?: { value?: string } } };
+    };
+    const raw = payload.data?.summaryData?.MarketCap?.value;
+    if (!raw || raw === "N/A") return null;
+    const parsed = Number(raw.replace(/[^0-9.]/g, ""));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchEquityUniverse(): Promise<MarketAssetItem[]> {
   const now = new Date().toISOString();
   const results = await Promise.all(
     EQUITY_UNIVERSE.map(async ({ symbol, name }, idx): Promise<MarketAssetItem | null> => {
       try {
-        const res = await fetch(
-          `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=1mo`,
-          {
-            headers: { "User-Agent": "KyberNews/1.0" },
-            signal: AbortSignal.timeout(5000),
-            cache: "no-store",
-          }
-        );
-        if (!res.ok) return null;
-        const payload = (await res.json()) as {
+        const [chartRes, marketCap] = await Promise.all([
+          fetch(
+            `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1h&range=1mo`,
+            {
+              headers: { "User-Agent": "KyberNews/1.0" },
+              signal: AbortSignal.timeout(5000),
+              cache: "no-store",
+            }
+          ),
+          fetchNasdaqMarketCap(symbol),
+        ]);
+        if (!chartRes.ok) return null;
+        const payload = (await chartRes.json()) as {
           chart?: {
             result?: Array<{
               meta?: {
@@ -279,17 +380,19 @@ async function fetchEquityUniverse(): Promise<MarketAssetItem[]> {
         const closes = (r?.indicators?.quote?.[0]?.close ?? []).filter(
           (v): v is number => typeof v === "number" && Number.isFinite(v)
         );
-        const firstClose = closes[0];
+        const prevHour = closes.length >= 2 ? closes[closes.length - 2] : 0;
+        const change1h =
+          prevHour > 0 ? Number((((price - prevHour) / prevHour) * 100).toFixed(2)) : 0;
+
+        const weekAnchor =
+          closes.length >= 36
+            ? closes[closes.length - 36]
+            : closes.length >= 2
+            ? closes[0]
+            : 0;
         const change7d =
-          closes.length >= 6 && closes[closes.length - 6] > 0
-            ? Number(
-                (
-                  ((price - closes[closes.length - 6]) / closes[closes.length - 6]) *
-                  100
-                ).toFixed(2)
-              )
-            : firstClose
-            ? Number((((price - firstClose) / firstClose) * 100).toFixed(2))
+          weekAnchor > 0
+            ? Number((((price - weekAnchor) / weekAnchor) * 100).toFixed(2))
             : null;
 
         return {
@@ -298,17 +401,19 @@ async function fetchEquityUniverse(): Promise<MarketAssetItem[]> {
           kind: "tech",
           rank: idx + 1,
           price,
+          change1h,
           change24h,
           change7d,
           high24h: meta.regularMarketDayHigh ?? null,
           low24h: meta.regularMarketDayLow ?? null,
+          marketCap,
           volume24h:
             typeof meta.regularMarketVolume === "number"
               ? Math.round(meta.regularMarketVolume * price)
               : null,
           fiftyTwoWeekHigh: meta.fiftyTwoWeekHigh ?? null,
           fiftyTwoWeekLow: meta.fiftyTwoWeekLow ?? null,
-          sparkline: downsampleSparkline(closes.length >= 2 ? closes : [price], 20),
+          sparkline: downsampleSparkline(closes.length >= 2 ? closes : [price], 24),
           sourceLabel: "Yahoo Finance Live",
           isLive: true,
           updatedAt: now,

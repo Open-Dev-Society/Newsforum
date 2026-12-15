@@ -611,7 +611,12 @@ export function MarketsClient({
                         {formatPrice(m.price)}
                       </div>
                       <div className="font-mono text-[10px] text-subtle mt-0.5">
-                        MCap {formatCompactMoney(m.marketCap)} · View graph →
+                        {m.marketCap
+                          ? `MCap ${formatCompactMoney(m.marketCap)}`
+                          : m.volume24h
+                            ? `Vol ${formatCompactMoney(m.volume24h)}`
+                            : `Updated ${formatRelativeTime(m.updatedAt)}`}{" "}
+                        · View graph →
                       </div>
                     </div>
                     <MiniSparkline symbol={m.symbol} data={m.sparkline} positive={up} />

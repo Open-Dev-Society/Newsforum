@@ -451,18 +451,22 @@ export function AssetReportModal({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-1">
             <div className="font-mono text-[10px] uppercase tracking-wider text-subtle">
-              Market Cap
+              {displayAsset.marketCap ? "Market Cap" : "Period Open"}
             </div>
             <div className="font-mono text-sm font-bold text-ink tabular-nums">
-              {formatCompactUsd(displayAsset.marketCap)}
+              {displayAsset.marketCap
+                ? formatCompactUsd(displayAsset.marketCap)
+                : formatAxisPrice(stats.open)}
             </div>
           </div>
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-1">
             <div className="font-mono text-[10px] uppercase tracking-wider text-subtle">
-              24h Volume
+              {displayAsset.volume24h ? "24h Volume" : "Period Average"}
             </div>
             <div className="font-mono text-sm font-bold text-ink tabular-nums">
-              {formatCompactUsd(displayAsset.volume24h)}
+              {displayAsset.volume24h
+                ? formatCompactUsd(displayAsset.volume24h)
+                : formatAxisPrice(stats.avgPrice)}
             </div>
           </div>
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-1">

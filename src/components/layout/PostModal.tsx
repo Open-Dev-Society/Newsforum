@@ -45,6 +45,11 @@ export function PostModal({
           whyItMatters,
         }),
       });
+      if (res.status === 401) {
+        onClose();
+        router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not submit thread.");
 

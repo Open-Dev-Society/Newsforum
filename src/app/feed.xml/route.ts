@@ -1,4 +1,4 @@
-import { getStories } from "@/db/queries";
+import { listStories } from "@/db/repositories/stories";
 import { SITE_CONFIG } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,7 @@ function esc(str: string): string {
 }
 
 export async function GET() {
-  const items = getStories({ sort: "latest", limit: 25 });
+  const items = await listStories({ sort: "latest", limit: 25 });
   const baseUrl = SITE_CONFIG.url.replace(/\/$/, "");
 
   const xmlItems = items

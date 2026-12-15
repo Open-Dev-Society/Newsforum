@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { getMarketSnapshots, getStories } from "@/db/queries";
+import { listMarketSnapshots } from "@/db/repositories/markets";
+import { listStories } from "@/db/repositories/stories";
+import { resolveReadActorId } from "@/lib/auth-actor";
 import { syncLiveMarketsIfStale } from "@/lib/live-sync";
-import { getReaderIdFromCookies } from "@/lib/reader";
 import { MarketsClient } from "@/components/markets/MarketsClient";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,12 @@ export const metadata: Metadata = {
 
 export default async function MarketsPage() {
   await syncLiveMarketsIfStale(120_000);
-  const readerId = getReaderIdFromCookies();
-  const markets = getMarketSnapshots();
-  const stories = getStories({ sort: "trending", limit: 24, readerId }).filter(
+  const readerId = await resolveReadActorId();
+  const [markets, allStories] = await Promise.all([
+    listMarketSnapshots(),
+    listStories({ sort: "trending", limit: 24, readerId }),
+  ]);
+  const stories = allStories.filter(
     (s) => s.category === "Markets" || s.category === "Tech" || s.category === "AI"
   );
 

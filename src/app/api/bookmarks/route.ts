@@ -1,21 +1,16 @@
 import { NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import * as schema from "@/db/schema";
-import { getSavedStories } from "@/db/queries";
+import { listSavedStories, toggleStoryBookmark } from "@/db/repositories/stories";
+import { requireWriteActorContext, resolveReadActorId } from "@/lib/auth-actor";
 import { internalError, readJsonBody } from "@/lib/api-utils";
-import {
-  attachReaderCookie,
-  getOrCreateReaderId,
-  getReaderIdFromCookies,
-} from "@/lib/reader";
+import { attachReaderCookie } from "@/lib/reader";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const readerId = getReaderIdFromCookies();
-    return NextResponse.json({ items: getSavedStories(readerId) });
+    const readerId = await resolveReadActorId();
+    const items = await listSavedStories(readerId);
+    return NextResponse.json({ items });
   } catch (err: unknown) {
     return internalError("GET /api/bookmarks", err, "Failed to load saved stories.");
   }
@@ -23,6 +18,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const actor = await requireWriteActorContext();
+    if (actor.errorResponse) return actor.errorResponse;
+
     const body = await readJsonBody<{ storyId?: unknown }>(request);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
@@ -33,36 +31,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid storyId." }, { status: 400 });
     }
 
-    const { db } = getDb();
-    const storyExists = db
-      .select({ id: schema.stories.id })
-      .from(schema.stories)
-      .where(eq(schema.stories.id, storyId))
-      .get();
-    if (!storyExists) {
-      return NextResponse.json({ error: "Story not found." }, { status: 404 });
+    const outcome = await toggleStoryBookmark({
+      storyId,
+      userIdOrReaderId: actor.actorId,
+    });
+    if (outcome.status !== 200) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     }
 
-    const { readerId, isNew } = getOrCreateReaderId();
-    const existing = db
-      .select({ id: schema.bookmarks.id })
-      .from(schema.bookmarks)
-      .where(and(eq(schema.bookmarks.readerId, readerId), eq(schema.bookmarks.storyId, storyId)))
-      .get();
-
-    let saved: boolean;
-    if (existing) {
-      db.delete(schema.bookmarks).where(eq(schema.bookmarks.id, existing.id)).run();
-      saved = false;
-    } else {
-      db.insert(schema.bookmarks)
-        .values({ readerId, storyId, createdAt: new Date().toISOString() })
-        .run();
-      saved = true;
-    }
-
-    const response = NextResponse.json({ saved, bookmarked: saved });
-    return attachReaderCookie(response, readerId, isNew);
+    const response = NextResponse.json({
+      saved: outcome.saved,
+      bookmarked: outcome.bookmarked,
+    });
+    return attachReaderCookie(response, actor.actorId, actor.isReaderCookieNew);
   } catch (err: unknown) {
     return internalError("POST /api/bookmarks", err, "Bookmark failed.");
   }

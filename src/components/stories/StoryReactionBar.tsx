@@ -43,6 +43,10 @@ export function StoryReactionBar({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ storyId, reaction: kind }),
       });
+      if (res.status === 401) {
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setCounts(data.counts);
@@ -67,6 +71,10 @@ export function StoryReactionBar({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ storyId }),
       });
+      if (res.status === 401) {
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setBookmarked(Boolean(data.bookmarked));

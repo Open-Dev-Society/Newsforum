@@ -23,6 +23,10 @@ export function PollCard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pollId: poll.id, optionIndex }),
       });
+      if (res.status === 401) {
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setPoll((prev) => ({

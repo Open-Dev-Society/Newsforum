@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import * as schema from "@/db/schema";
-import { getStoryComments } from "@/db/queries";
+import {
+  createComment,
+  listStoryComments,
+  upvoteComment,
+} from "@/db/repositories/comments";
+import { requireWriteActorContext } from "@/lib/auth-actor";
 import { internalError, readJsonBody } from "@/lib/api-utils";
 import { COMMENT_STANCES } from "@/lib/constants";
+import { attachReaderCookie } from "@/lib/reader";
 import type { CommentStance } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +19,8 @@ export async function GET(request: Request) {
     if (!Number.isInteger(storyId) || storyId <= 0) {
       return NextResponse.json({ error: "Invalid storyId." }, { status: 400 });
     }
-    return NextResponse.json({ comments: getStoryComments(storyId) });
+    const comments = await listStoryComments(storyId);
+    return NextResponse.json({ comments });
   } catch (err: unknown) {
     return internalError("GET /api/comments", err, "Failed to load comments.");
   }
@@ -24,6 +28,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const actor = await requireWriteActorContext();
+    if (actor.errorResponse) return actor.errorResponse;
+
     const body = await readJsonBody<{
       storyId?: unknown;
       parentId?: unknown;
@@ -42,8 +49,15 @@ export async function POST(request: Request) {
       rawParent === null || rawParent === undefined || rawParent === ""
         ? null
         : Number(rawParent);
-    const authorName = String(body.authorName ?? "").trim();
-    const authorTag = String(body.authorTag ?? "Member").trim() || "Member";
+
+    const fallbackName =
+      actor.profile?.displayName || actor.profile?.username || "";
+    const authorName = (String(body.authorName ?? "").trim() || fallbackName).slice(0, 50);
+    const authorTag = (
+      String(body.authorTag ?? "").trim() ||
+      actor.profile?.rankTier ||
+      "Member"
+    ).slice(0, 40);
     const stance: CommentStance = COMMENT_STANCES.includes(body.stance as CommentStance)
       ? (body.stance as CommentStance)
       : "Builder";
@@ -62,57 +76,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Comment must be 3–3000 characters." }, { status: 400 });
     }
 
-    const { db, sqlite } = getDb();
-    const storyExists = db
-      .select({ id: schema.stories.id })
-      .from(schema.stories)
-      .where(eq(schema.stories.id, storyId))
-      .get();
-    if (!storyExists) {
-      return NextResponse.json({ error: "Story not found." }, { status: 404 });
+    const outcome = await createComment({
+      storyId,
+      parentId,
+      authorId: actor.user?.id ?? null,
+      authorName,
+      authorTag,
+      stance,
+      body: text,
+    });
+
+    if (outcome.status !== 201) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     }
 
-    if (parentId !== null) {
-      const parentExists = db
-        .select({ id: schema.comments.id })
-        .from(schema.comments)
-        .where(
-          and(eq(schema.comments.id, parentId), eq(schema.comments.storyId, storyId))
-        )
-        .get();
-      if (!parentExists) {
-        return NextResponse.json(
-          { error: "Parent comment does not belong to this thread." },
-          { status: 400 }
-        );
-      }
-    }
-
-    const created = sqlite.transaction(() => {
-      const row = db
-        .insert(schema.comments)
-        .values({
-          storyId,
-          parentId,
-          authorName: authorName.slice(0, 50),
-          authorTag: authorTag.slice(0, 40),
-          stance,
-          body: text,
-          upvotes: 1,
-          createdAt: new Date().toISOString(),
-        })
-        .returning()
-        .get();
-
-      db.update(schema.stories)
-        .set({ commentCount: sql`${schema.stories.commentCount} + 1` })
-        .where(eq(schema.stories.id, storyId))
-        .run();
-
-      return row;
-    })();
-
-    return NextResponse.json({ comment: created }, { status: 201 });
+    const response = NextResponse.json({ comment: outcome.comment }, { status: 201 });
+    return attachReaderCookie(response, actor.actorId, actor.isReaderCookieNew);
   } catch (err: unknown) {
     return internalError("POST /api/comments", err, "Failed to post comment.");
   }
@@ -120,6 +99,9 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    const actor = await requireWriteActorContext();
+    if (actor.errorResponse) return actor.errorResponse;
+
     const body = await readJsonBody<{ commentId?: unknown }>(request);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
@@ -130,18 +112,19 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Invalid commentId." }, { status: 400 });
     }
 
-    const { db } = getDb();
-    const updated = db
-      .update(schema.comments)
-      .set({ upvotes: sql`${schema.comments.upvotes} + 1` })
-      .where(eq(schema.comments.id, commentId))
-      .returning({ id: schema.comments.id, upvotes: schema.comments.upvotes })
-      .get();
-
-    if (!updated) {
-      return NextResponse.json({ error: "Comment not found." }, { status: 404 });
+    const outcome = await upvoteComment({
+      commentId,
+      userId: actor.user?.id ?? null,
+    });
+    if (outcome.status !== 200) {
+      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
     }
-    return NextResponse.json({ comment: updated });
+
+    const response = NextResponse.json({
+      comment: { id: outcome.commentId, upvotes: outcome.upvotes },
+      active: outcome.active,
+    });
+    return attachReaderCookie(response, actor.actorId, actor.isReaderCookieNew);
   } catch (err: unknown) {
     return internalError("PATCH /api/comments", err, "Failed to upvote comment.");
   }

@@ -309,6 +309,23 @@ export function DiscoverClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ storyId, reaction: "upvote" }),
       });
+      if (res.status === 401) {
+        setStories((prev) =>
+          prev.map((s) => {
+            if (s.id !== storyId) return s;
+            const currently = s.myReactions?.includes("upvote") ?? false;
+            return {
+              ...s,
+              upvotes: Math.max(0, s.upvotes + (currently ? -1 : 1)),
+              myReactions: currently
+                ? (s.myReactions ?? []).filter((r) => r !== "upvote")
+                : [...(s.myReactions ?? []), "upvote"],
+            };
+          })
+        );
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         if (data.counts) {
@@ -338,6 +355,13 @@ export function DiscoverClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ storyId }),
       });
+      if (res.status === 401) {
+        setStories((prev) =>
+          prev.map((s) => (s.id === storyId ? { ...s, hasBookmarked: !s.hasBookmarked } : s))
+        );
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         setStories((prev) =>

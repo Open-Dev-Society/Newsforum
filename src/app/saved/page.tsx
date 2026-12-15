@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { getSavedStories, getWatchlist } from "@/db/queries";
-import { getReaderIdFromCookies } from "@/lib/reader";
+import { getWatchlistForUser } from "@/db/repositories/community";
+import { listSavedStories } from "@/db/repositories/stories";
+import { resolveReadActorId } from "@/lib/auth-actor";
 import { SavedClient } from "@/components/saved/SavedClient";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +11,12 @@ export const metadata: Metadata = {
   description: "Your bookmarked forum threads and tracked topics.",
 };
 
-export default function SavedPage() {
-  const readerId = getReaderIdFromCookies();
-  const items = getSavedStories(readerId);
-  const watchlist = getWatchlist(readerId);
+export default async function SavedPage() {
+  const readerId = await resolveReadActorId();
+  const [items, watchlist] = await Promise.all([
+    listSavedStories(readerId),
+    getWatchlistForUser(readerId),
+  ]);
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">

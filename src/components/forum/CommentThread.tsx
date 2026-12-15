@@ -336,6 +336,10 @@ export function CommentThread({
           body,
         }),
       });
+      if (res.status === 401) {
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + "#forum")}`;
+        return;
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not post comment.");
       await refreshComments();
@@ -360,6 +364,10 @@ export function CommentThread({
         ...payload,
       }),
     });
+    if (res.status === 401) {
+      window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + "#forum")}`;
+      return;
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Could not post reply.");
     await refreshComments();
@@ -379,11 +387,14 @@ export function CommentThread({
     setComments((prev) => incrementInTree(prev));
 
     try {
-      await fetch("/api/comments", {
+      const res = await fetch("/api/comments", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ commentId }),
       });
+      if (res.status === 401) {
+        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname + "#forum")}`;
+      }
     } catch {
       // Keep optimistic state cleanly.
     }

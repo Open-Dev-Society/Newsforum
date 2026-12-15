@@ -1,9 +1,20 @@
-import { desc, eq, like } from "drizzle-orm";
-import { getDb } from "@/db";
-import * as schema from "@/db/schema";
-import { getStoryBySlug } from "@/db/queries";
 import { CATEGORY_STYLE } from "@/lib/constants";
 import { extractDomain, isSafeHttpUrl, slugify } from "@/lib/utils";
+import {
+  getLastSyncMetadata,
+  recordSyncRun,
+} from "@/db/repositories/community";
+import {
+  getMarketMetaBySymbol,
+  listMarketSnapshots,
+  updateMarketQuoteById,
+} from "@/db/repositories/markets";
+import {
+  backfillSyncedStoryImage,
+  findStoryBySlug,
+  getExistingSyncStoryIndex,
+  insertSyncedStory,
+} from "@/db/repositories/stories";
 import type { CoverVariant, RepoStats, StoryCategory, StoryRecord } from "@/types";
 
 const COVER_ROTATION: CoverVariant[] = [
@@ -605,7 +616,6 @@ async function syncYahooEquities(
     { dbSymbol: "MSFT", yahooSymbol: "MSFT" },
   ];
 
-  const { db } = getDb();
   const now = new Date().toISOString();
   let updated = 0;
 
@@ -657,23 +667,15 @@ async function syncYahooEquities(
             ? rawCloses.map((v) => Number(v.toFixed(2)))
             : [price];
 
-        const existing = db
-          .select()
-          .from(schema.marketSnapshots)
-          .where(eq(schema.marketSnapshots.symbol, dbSymbol))
-          .get();
-
+        const existing = await getMarketMetaBySymbol(dbSymbol);
         if (existing) {
-          db.update(schema.marketSnapshots)
-            .set({
-              price,
-              changePct,
-              sparklineJson: JSON.stringify(sparkline.slice(-7)),
-              isLive: true,
-              updatedAt: now,
-            })
-            .where(eq(schema.marketSnapshots.id, existing.id))
-            .run();
+          await updateMarketQuoteById({
+            id: existing.id,
+            price,
+            changePct,
+            sparkline: sparkline.slice(-7),
+            updatedAt: now,
+          });
           updated += 1;
         }
       } catch {
@@ -685,22 +687,16 @@ async function syncYahooEquities(
   return { updated };
 }
 
-function upsertCryptoSnapshot(symbol: string, price: number, changePct: number, now: string): boolean {
-  const { db } = getDb();
-  const existing = db
-    .select()
-    .from(schema.marketSnapshots)
-    .where(eq(schema.marketSnapshots.symbol, symbol))
-    .get();
-
+async function upsertCryptoSnapshot(
+  symbol: string,
+  price: number,
+  changePct: number,
+  now: string
+): Promise<boolean> {
+  const existing = await getMarketMetaBySymbol(symbol);
   if (!existing) return false;
 
-  let spark: number[] = [];
-  try {
-    spark = JSON.parse(existing.sparklineJson);
-  } catch {
-    spark = [];
-  }
+  const spark = existing.sparkline;
   const prevLast = spark[spark.length - 1] ?? price;
   const needsRebase =
     !existing.isLive && prevLast > 0 && Math.abs(price - prevLast) / price > 0.15;
@@ -717,16 +713,13 @@ function upsertCryptoSnapshot(symbol: string, price: number, changePct: number, 
   } else {
     nextSpark = [...spark.slice(-6), price];
   }
-  db.update(schema.marketSnapshots)
-    .set({
-      price,
-      changePct,
-      sparklineJson: JSON.stringify(nextSpark),
-      isLive: true,
-      updatedAt: now,
-    })
-    .where(eq(schema.marketSnapshots.id, existing.id))
-    .run();
+  await updateMarketQuoteById({
+    id: existing.id,
+    price,
+    changePct,
+    sparkline: nextSpark,
+    updatedAt: now,
+  });
   return true;
 }
 
@@ -754,7 +747,7 @@ async function syncCryptoFromCoinGecko(fetchFn: typeof fetch): Promise<number> {
     if (!quote || typeof quote.usd !== "number") continue;
     const price = Number(quote.usd.toFixed(2));
     const changePct = Number((quote.usd_24h_change ?? 0).toFixed(2));
-    if (upsertCryptoSnapshot(m.symbol, price, changePct, now)) {
+    if (await upsertCryptoSnapshot(m.symbol, price, changePct, now)) {
       updated += 1;
     }
   }
@@ -792,7 +785,7 @@ async function syncCryptoFromKraken(fetchFn: typeof fetch): Promise<number> {
       Number.isFinite(open) && open > 0
         ? Number((((last - open) / open) * 100).toFixed(2))
         : 0;
-    if (upsertCryptoSnapshot(p.symbol, price, changePct, now)) {
+    if (await upsertCryptoSnapshot(p.symbol, price, changePct, now)) {
       updated += 1;
     }
   }
@@ -831,14 +824,13 @@ export async function syncLiveMarkets(
   };
 }
 
-function insertNormalizedLiveStory(
+async function insertNormalizedLiveStory(
   item: NormalizedLiveStory,
   idx: number,
   existingSlugsSet: Set<string>,
   now: string,
   preferredSlug?: string
-): string {
-  const { db } = getDb();
+): Promise<string> {
   let slug =
     preferredSlug ||
     slugify(item.title).slice(0, 64) ||
@@ -865,37 +857,32 @@ function insertNormalizedLiveStory(
   const bullishBase = Math.max(8, Math.floor(item.upvotes * 0.28));
   const skepticBase = Math.max(3, Math.floor(bullishBase * 0.34));
 
-  db.insert(schema.stories)
-    .values({
-      slug,
-      title: item.title,
-      summary: item.summary,
-      crispyTakeJson: JSON.stringify(bullets),
-      whyItMatters: intel.whyItMatters,
-      bullCase: intel.bullCase,
-      bearCase: intel.bearCase,
-      signalScore: intel.signalScore,
-      body: item.bodyText || `${item.summary}\n\nIndexed live from ${item.sourceName}.`,
-      category: item.category,
-      sourceName: item.sourceName,
-      sourceUrl: item.sourceUrl,
-      domain: extractDomain(item.sourceUrl),
-      author: item.author,
-      readMinutes: item.bodyText && item.bodyText.length > 450 ? 3 : 2,
-      coverVariant,
-      isFeatured: false,
-      isBreaking: true,
-      upvotes: item.upvotes,
-      fireCount: Math.max(4, Math.floor(item.upvotes * 0.2)),
-      mindblownCount: Math.max(2, Math.floor(item.upvotes * 0.1)),
-      bullishCount: bullishBase,
-      skepticCount: skepticBase,
-      commentCount: 0,
-      repoStatsJson: JSON.stringify(item.repoStats),
-      publishedAt: item.publishedAt,
-      createdAt: now,
-    })
-    .run();
+  await insertSyncedStory({
+    slug,
+    title: item.title,
+    summary: item.summary,
+    crispyTake: bullets,
+    whyItMatters: intel.whyItMatters,
+    bullCase: intel.bullCase,
+    bearCase: intel.bearCase,
+    signalScore: intel.signalScore,
+    body: item.bodyText || `${item.summary}\n\nIndexed live from ${item.sourceName}.`,
+    category: item.category,
+    sourceName: item.sourceName,
+    sourceUrl: item.sourceUrl,
+    domain: extractDomain(item.sourceUrl),
+    author: item.author,
+    readMinutes: item.bodyText && item.bodyText.length > 450 ? 3 : 2,
+    coverVariant,
+    upvotes: item.upvotes,
+    fireCount: Math.max(4, Math.floor(item.upvotes * 0.2)),
+    mindblownCount: Math.max(2, Math.floor(item.upvotes * 0.1)),
+    bullishCount: bullishBase,
+    skepticCount: skepticBase,
+    repoStats: item.repoStats,
+    publishedAt: item.publishedAt,
+    createdAt: now,
+  });
 
   return slug;
 }
@@ -907,7 +894,6 @@ export async function syncLiveEverything(
   updatedMarkets: number;
   sources: Array<{ source: string; label: string; count: number; status: string; message: string }>;
 }> {
-  const { db } = getDb();
   const now = new Date().toISOString();
   const incoming: NormalizedLiveStory[] = [];
 
@@ -956,23 +942,7 @@ export async function syncLiveEverything(
     }
   });
 
-  const existingRows = db
-    .select({
-      id: schema.stories.id,
-      sourceUrl: schema.stories.sourceUrl,
-      repoStatsJson: schema.stories.repoStatsJson,
-    })
-    .from(schema.stories)
-    .all();
-
-  const existingByUrl = new Map(existingRows.map((r) => [r.sourceUrl, r]));
-  const existingSlugs = new Set(
-    db
-      .select({ slug: schema.stories.slug })
-      .from(schema.stories)
-      .all()
-      .map((r) => r.slug)
-  );
+  const { existingByUrl, existingSlugs } = await getExistingSyncStoryIndex();
 
   // Enrich stories without an API-provided image via lightweight og:image lookup
   const needsOg = incoming
@@ -992,33 +962,18 @@ export async function syncLiveEverything(
     const item = incoming[i];
     const existing = existingByUrl.get(item.sourceUrl);
     if (existing) {
-      if (item.repoStats.imageUrl) {
-        try {
-          const prevStats = JSON.parse(existing.repoStatsJson || "{}") as RepoStats;
-          if (!prevStats.imageUrl) {
-            db.update(schema.stories)
-              .set({
-                repoStatsJson: JSON.stringify({
-                  ...prevStats,
-                  imageUrl: item.repoStats.imageUrl,
-                }),
-              })
-              .where(eq(schema.stories.id, existing.id))
-              .run();
-          }
-        } catch {
-          // Ignore malformed json on legacy rows.
-        }
+      if (item.repoStats.imageUrl && !existing.repoStats.imageUrl) {
+        await backfillSyncedStoryImage({
+          storyId: existing.id,
+          prevStats: existing.repoStats,
+          imageUrl: item.repoStats.imageUrl,
+        });
       }
       continue;
     }
-    existingByUrl.set(item.sourceUrl, {
-      id: -1,
-      sourceUrl: item.sourceUrl,
-      repoStatsJson: "{}",
-    });
+    existingByUrl.set(item.sourceUrl, { id: -1, repoStats: {} });
 
-    insertNormalizedLiveStory(item, i, existingSlugs, now);
+    await insertNormalizedLiveStory(item, i, existingSlugs, now);
     insertedStories += 1;
   }
 
@@ -1031,15 +986,13 @@ export async function syncLiveEverything(
     message: mkt.error || `Updated ${mkt.updated} live crypto & equity tickers`,
   });
 
-  db.insert(schema.syncRuns)
-    .values({
-      source: "live-sync",
-      insertedCount: insertedStories,
-      status: insertedStories > 0 || mkt.updated > 0 ? "ok" : "cached",
-      message: sources.map((s) => `${s.source}:${s.count}`).join(" | "),
-      createdAt: now,
-    })
-    .run();
+  await recordSyncRun({
+    source: "live-sync",
+    insertedCount: insertedStories,
+    status: insertedStories > 0 || mkt.updated > 0 ? "ok" : "cached",
+    message: sources.map((s) => `${s.source}:${s.count}`).join(" | "),
+    now,
+  });
 
   return {
     insertedStories,
@@ -1060,21 +1013,14 @@ export async function syncLiveIfStale(maxAgeMs = 180_000): Promise<{
   updatedMarkets: number;
   lastSyncedAt: string;
 }> {
-  const { db } = getDb();
-  const last = db
-    .select()
-    .from(schema.syncRuns)
-    .orderBy(desc(schema.syncRuns.id))
-    .limit(1)
-    .get();
-
-  const lastMs = last?.createdAt ? new Date(last.createdAt).getTime() : 0;
-  if (last && Date.now() - lastMs < maxAgeMs) {
+  const meta = await getLastSyncMetadata();
+  const lastMs = meta.lastSyncedAt ? new Date(meta.lastSyncedAt).getTime() : 0;
+  if (meta.lastSyncedAt && Date.now() - lastMs < maxAgeMs) {
     return {
       triggered: false,
       insertedStories: 0,
       updatedMarkets: 0,
-      lastSyncedAt: last.createdAt,
+      lastSyncedAt: meta.lastSyncedAt,
     };
   }
 
@@ -1103,15 +1049,7 @@ export async function syncLiveMarketsIfStale(
   maxAgeMs = 120_000,
   fetchFn: typeof fetch = fetch
 ): Promise<{ triggered: boolean; updated: number }> {
-  const { db } = getDb();
-  const rows = db
-    .select({
-      isLive: schema.marketSnapshots.isLive,
-      updatedAt: schema.marketSnapshots.updatedAt,
-    })
-    .from(schema.marketSnapshots)
-    .all();
-
+  const rows = await listMarketSnapshots();
   const allLive = rows.length > 0 && rows.every((r) => Boolean(r.isLive));
   const oldestMs =
     rows.length > 0
@@ -1137,29 +1075,6 @@ export async function syncLiveMarketsIfStale(
   return { triggered: true, updated: res.updated };
 }
 
-function findStoryBySlugOrCollision(slug: string, readerId?: string): StoryRecord | null {
-  const exact = getStoryBySlug(slug, readerId);
-  if (exact) return exact;
-
-  const { db } = getDb();
-  const baseSlug = slug.replace(/-\d{4}-\d+$/, "");
-  if (!baseSlug) return null;
-
-  const candidates = db
-    .select({ slug: schema.stories.slug })
-    .from(schema.stories)
-    .where(like(schema.stories.slug, `${baseSlug.slice(0, 32)}%`))
-    .limit(8)
-    .all();
-
-  for (const c of candidates) {
-    if (c.slug === slug || c.slug.replace(/-\d{4}-\d+$/, "") === baseSlug) {
-      return getStoryBySlug(c.slug, readerId);
-    }
-  }
-  return null;
-}
-
 /**
  * Resolves a story slug even across cold serverless containers by syncing live feeds
  * on cache miss and falling back to HN Algolia search for recently rotated items.
@@ -1169,7 +1084,7 @@ export async function resolveOrSyncStoryBySlug(
   readerId?: string,
   fetchFn: typeof fetch = fetch
 ): Promise<StoryRecord | null> {
-  const initial = findStoryBySlugOrCollision(slug, readerId);
+  const initial = await findStoryBySlug(slug, readerId);
   if (initial) return initial;
 
   try {
@@ -1178,7 +1093,7 @@ export async function resolveOrSyncStoryBySlug(
     // Continue to targeted lookup if full sync fails.
   }
 
-  const afterSync = findStoryBySlugOrCollision(slug, readerId);
+  const afterSync = await findStoryBySlug(slug, readerId);
   if (afterSync) return afterSync;
 
   const queryText = slug.replace(/-\d{4}-\d+$/, "").replace(/-/g, " ").trim();
@@ -1221,14 +1136,10 @@ export async function resolveOrSyncStoryBySlug(
       match.url && isSafeHttpUrl(match.url)
         ? match.url
         : `https://news.ycombinator.com/item?id=${match.objectID}`;
-    const { db } = getDb();
-    const existingByUrl = db
-      .select({ slug: schema.stories.slug })
-      .from(schema.stories)
-      .where(eq(schema.stories.sourceUrl, sourceUrl))
-      .get();
-    if (existingByUrl) {
-      return getStoryBySlug(existingByUrl.slug, readerId);
+
+    const { existingByUrl, existingSlugs } = await getExistingSyncStoryIndex();
+    if (existingByUrl.has(sourceUrl)) {
+      return await findStoryBySlug(slug, readerId);
     }
 
     const hnScore = Number(match.points ?? 40);
@@ -1236,10 +1147,7 @@ export async function resolveOrSyncStoryBySlug(
     const cleanText = match.story_text ? stripHtml(match.story_text).slice(0, 220) : "";
     const ogImage = await fetchArticleOgImage(sourceUrl, fetchFn).catch(() => undefined);
 
-    const existingSlugs = new Set(
-      db.select({ slug: schema.stories.slug }).from(schema.stories).all().map((r) => r.slug)
-    );
-    const insertedSlug = insertNormalizedLiveStory(
+    const insertedSlug = await insertNormalizedLiveStory(
       {
         title: cleanTitle,
         summary:
@@ -1263,7 +1171,7 @@ export async function resolveOrSyncStoryBySlug(
       slug
     );
 
-    return getStoryBySlug(insertedSlug, readerId);
+    return await findStoryBySlug(insertedSlug, readerId);
   } catch {
     return null;
   }

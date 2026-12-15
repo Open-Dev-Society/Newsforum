@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import { getPolls, getRecentForumHighlights, getStories } from "@/db/queries";
-import { getReaderIdFromCookies } from "@/lib/reader";
+import { listRecentForumHighlights } from "@/db/repositories/comments";
+import { listPolls } from "@/db/repositories/community";
+import { listStories } from "@/db/repositories/stories";
+import { resolveReadActorId } from "@/lib/auth-actor";
 import { ForumClient } from "@/components/forum/ForumClient";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +12,13 @@ export const metadata: Metadata = {
   description: "Active community debates, stance-tagged replies, and live reader polls.",
 };
 
-export default function ForumPage() {
-  const readerId = getReaderIdFromCookies();
-  const polls = getPolls(readerId);
-  const highlights = getRecentForumHighlights(10);
-  const debatedStories = getStories({ sort: "discussed", limit: 10, readerId });
+export default async function ForumPage() {
+  const readerId = await resolveReadActorId();
+  const [polls, highlights, debatedStories] = await Promise.all([
+    listPolls(readerId),
+    listRecentForumHighlights(10),
+    listStories({ sort: "discussed", limit: 10, readerId }),
+  ]);
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">

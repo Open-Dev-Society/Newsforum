@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import * as schema from "@/db/schema";
+import { upsertNewsletterSubscriber } from "@/db/repositories/community";
 import { internalError, readJsonBody } from "@/lib/api-utils";
 import { CATEGORIES } from "@/lib/constants";
 import type { StoryCategory } from "@/types";
@@ -30,28 +28,7 @@ export async function POST(request: Request) {
         )
       : ["AI", "Tech", "Markets"];
 
-    const { db } = getDb();
-    const existing = db
-      .select({ id: schema.subscribers.id })
-      .from(schema.subscribers)
-      .where(eq(schema.subscribers.email, email))
-      .get();
-
-    if (existing) {
-      db.update(schema.subscribers)
-        .set({ topicsJson: JSON.stringify(topics), status: "active" })
-        .where(eq(schema.subscribers.id, existing.id))
-        .run();
-    } else {
-      db.insert(schema.subscribers)
-        .values({
-          email,
-          topicsJson: JSON.stringify(topics),
-          status: "active",
-          createdAt: new Date().toISOString(),
-        })
-        .run();
-    }
+    await upsertNewsletterSubscriber({ email, topics });
 
     return NextResponse.json({
       success: true,

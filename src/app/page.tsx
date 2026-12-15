@@ -1,26 +1,31 @@
 import {
-  getLastSyncInfo,
-  getMarketSnapshots,
-  getPolls,
-  getRecentForumHighlights,
-  getStories,
-  getTopCommentPreviews,
-  getWatchlist,
-} from "@/db/queries";
-import { getReaderIdFromCookies } from "@/lib/reader";
+  getLastSyncMetadata,
+  getWatchlistForUser,
+  listPolls,
+} from "@/db/repositories/community";
+import {
+  listRecentForumHighlights,
+  listTopCommentPreviews,
+} from "@/db/repositories/comments";
+import { listMarketSnapshots } from "@/db/repositories/markets";
+import { listStories } from "@/db/repositories/stories";
+import { resolveReadActorId } from "@/lib/auth-actor";
 import { DiscoverClient } from "@/components/feed/DiscoverClient";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const readerId = getReaderIdFromCookies();
-  const stories = getStories({ sort: "trending", limit: 80, readerId });
-  const markets = getMarketSnapshots();
-  const polls = getPolls(readerId);
-  const watchlist = getWatchlist(readerId);
-  const highlights = getRecentForumHighlights(6);
-  const commentPreviews = getTopCommentPreviews();
-  const syncInfo = getLastSyncInfo();
+export default async function HomePage() {
+  const readerId = await resolveReadActorId();
+  const [stories, markets, polls, watchlist, highlights, commentPreviews, syncInfo] =
+    await Promise.all([
+      listStories({ sort: "trending", limit: 80, readerId }),
+      listMarketSnapshots(),
+      listPolls(readerId),
+      getWatchlistForUser(readerId),
+      listRecentForumHighlights(6),
+      listTopCommentPreviews(),
+      getLastSyncMetadata(),
+    ]);
 
   return (
     <DiscoverClient

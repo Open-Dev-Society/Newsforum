@@ -1,20 +1,18 @@
 import { NextResponse } from "next/server";
-import { getWatchlist, saveWatchlist } from "@/db/queries";
+import { getWatchlistForUser, saveWatchlistForUser } from "@/db/repositories/community";
+import { requireWriteActorContext, resolveReadActorId } from "@/lib/auth-actor";
 import { CATEGORIES } from "@/lib/constants";
 import { internalError, readJsonBody } from "@/lib/api-utils";
-import {
-  attachReaderCookie,
-  getOrCreateReaderId,
-  getReaderIdFromCookies,
-} from "@/lib/reader";
+import { attachReaderCookie } from "@/lib/reader";
 import type { StoryCategory } from "@/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const readerId = getReaderIdFromCookies();
-    return NextResponse.json({ watchlist: getWatchlist(readerId) });
+    const readerId = await resolveReadActorId();
+    const watchlist = await getWatchlistForUser(readerId);
+    return NextResponse.json({ watchlist });
   } catch (err: unknown) {
     return internalError("GET /api/watchlist", err, "Failed to load watchlist.");
   }
@@ -22,6 +20,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const actor = await requireWriteActorContext();
+    if (actor.errorResponse) return actor.errorResponse;
+
     const body = await readJsonBody<{ topics?: unknown; keywords?: unknown }>(request);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
@@ -45,11 +46,10 @@ export async function POST(request: Request) {
       )
     ).slice(0, 12);
 
-    const { readerId, isNew } = getOrCreateReaderId();
-    const saved = saveWatchlist(readerId, topics, keywords);
+    const saved = await saveWatchlistForUser(actor.actorId, topics, keywords);
 
     const response = NextResponse.json({ watchlist: saved });
-    return attachReaderCookie(response, readerId, isNew);
+    return attachReaderCookie(response, actor.actorId, actor.isReaderCookieNew);
   } catch (err: unknown) {
     return internalError("POST /api/watchlist", err, "Failed to save watchlist.");
   }

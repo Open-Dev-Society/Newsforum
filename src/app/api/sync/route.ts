@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { syncLiveEverything, syncLiveIfStale } from "@/lib/live-sync";
-import { getLastSyncInfo, getMarketSnapshots, getStories } from "@/db/queries";
+import { getLastSyncMetadata } from "@/db/repositories/community";
+import { listMarketSnapshots } from "@/db/repositories/markets";
+import { listStories } from "@/db/repositories/stories";
+import { resolveReadActorId } from "@/lib/auth-actor";
 import { internalError } from "@/lib/api-utils";
-import { getReaderIdFromCookies } from "@/lib/reader";
+import { syncLiveEverything, syncLiveIfStale } from "@/lib/live-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -23,13 +25,14 @@ export async function GET(request: Request) {
       staleRes = await syncLiveIfStale(120_000);
     }
 
-    const info = getLastSyncInfo();
-    const markets = getMarketSnapshots();
-    const readerId = getReaderIdFromCookies();
-    const stories =
+    const readerId = await resolveReadActorId();
+    const [info, markets, stories] = await Promise.all([
+      getLastSyncMetadata(),
+      listMarketSnapshots(),
       staleRes.triggered || includeFeed
-        ? getStories({ sort: "trending", limit: 80, readerId })
-        : undefined;
+        ? listStories({ sort: "trending", limit: 80, readerId })
+        : Promise.resolve(undefined),
+    ]);
 
     return NextResponse.json({
       ok: true,
@@ -48,9 +51,11 @@ export async function GET(request: Request) {
 export async function POST() {
   try {
     const result = await syncLiveEverything();
-    const readerId = getReaderIdFromCookies();
-    const stories = getStories({ sort: "trending", limit: 80, readerId });
-    const markets = getMarketSnapshots();
+    const readerId = await resolveReadActorId();
+    const [stories, markets] = await Promise.all([
+      listStories({ sort: "trending", limit: 80, readerId }),
+      listMarketSnapshots(),
+    ]);
 
     return NextResponse.json({
       ok: true,

@@ -28,6 +28,9 @@ export function Navbar() {
   const [sessionUser, setSessionUser] = useState<{
     id: string;
     username: string;
+    displayName?: string | null;
+    avatarUrl?: string | null;
+    reputationScore?: number;
   } | null>(null);
 
   const loadMarkets = useCallback(async () => {
@@ -267,19 +270,42 @@ export function Navbar() {
               <button
                 type="button"
                 onClick={handleSignOut}
-                title="Sign out"
-                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] sm:text-xs font-mono text-muted hover:text-ink transition-colors"
+                title={`Signed in as @${sessionUser.username} · Click to sign out`}
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full border border-line bg-surface text-[11px] sm:text-xs font-mono text-ink hover:border-line-strong transition-colors"
               >
-                <span className="max-w-[72px] sm:max-w-none truncate">@{sessionUser.username}</span>
-                <LogOut className="w-3 h-3 shrink-0" />
+                {sessionUser.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={sessionUser.avatarUrl}
+                    alt={sessionUser.username}
+                    referrerPolicy="no-referrer"
+                    className="w-4 h-4 rounded-full object-cover shrink-0"
+                  />
+                ) : (
+                  <span className="w-4 h-4 rounded-full bg-flame text-white text-[9px] font-bold flex items-center justify-center shrink-0 uppercase">
+                    {sessionUser.username.slice(0, 1)}
+                  </span>
+                )}
+                <span className="max-w-[72px] sm:max-w-[110px] truncate">
+                  @{sessionUser.username}
+                </span>
+                <LogOut className="w-3 h-3 text-muted shrink-0" />
               </button>
             ) : (
-              <Link
-                href="/login"
-                className="inline-flex items-center px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-muted hover:text-ink transition-colors whitespace-nowrap"
-              >
-                Sign in
-              </Link>
+              <div className="flex items-center gap-1">
+                <Link
+                  href="/login"
+                  className="inline-flex items-center px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-muted hover:text-ink transition-colors whitespace-nowrap"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/login?mode=signup"
+                  className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full border border-line bg-surface text-xs font-semibold text-ink hover:border-line-strong transition-colors whitespace-nowrap"
+                >
+                  Sign up
+                </Link>
+              </div>
             )}
 
             <button

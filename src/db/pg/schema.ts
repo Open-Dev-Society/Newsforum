@@ -399,3 +399,38 @@ export const legacyAnonymousEngagements = pgTable(
     readerIdx: index("idx_pg_legacy_anon_reader").on(t.legacyReaderId),
   })
 );
+
+export const postReactions = pgTable(
+  "post_reactions",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedByDefaultAsIdentity(),
+    postId: bigint("post_id", { mode: "number" })
+      .notNull()
+      .references(() => posts.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    reaction: text("reaction").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    uniquePostReaction: uniqueIndex("idx_pg_post_reactions_unique").on(
+      t.postId,
+      t.userId,
+      t.reaction
+    ),
+    userReactionsIdx: index("idx_pg_post_reactions_user").on(t.userId, t.createdAt),
+  })
+);
+
+export const userWatchlists = pgTable("user_watchlists", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  topicsJson: jsonb("topics_json").$type<string[]>().notNull().default(["AI", "Dev", "Markets"]),
+  keywordsJson: jsonb("keywords_json")
+    .$type<string[]>()
+    .notNull()
+    .default(["Reasoning", "Silicon", "Agents", "Rust"]),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});

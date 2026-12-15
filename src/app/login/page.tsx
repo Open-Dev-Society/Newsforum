@@ -8,13 +8,19 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to Kyber to vote, comment, bookmark threads, and earn reputation.",
+  description:
+    "Sign up or sign in to Kyber with Google or email to vote, comment, bookmark threads, and earn reputation.",
 };
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { next?: string; error?: string };
+  searchParams: {
+    next?: string;
+    mode?: string;
+    error?: string;
+    error_description?: string;
+  };
 }) {
   const nextPath = isSafeInternalRedirect(searchParams?.next);
   const configured = isSupabaseConfigured();
@@ -26,12 +32,22 @@ export default async function LoginPage({
     }
   }
 
+  const initialMode =
+    searchParams?.mode === "signup"
+      ? "signup"
+      : searchParams?.mode === "magic"
+        ? "magic"
+        : "signin";
+
+  const initialError = searchParams?.error_description || searchParams?.error;
+
   return (
     <div className="max-w-md mx-auto px-4 py-14 sm:py-20">
       <LoginClient
         configured={configured}
         nextPath={nextPath}
-        initialError={searchParams?.error}
+        initialMode={initialMode}
+        initialError={initialError}
       />
     </div>
   );

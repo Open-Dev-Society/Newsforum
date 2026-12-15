@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getStories, getStoryComments } from "@/db/queries";
+import { listStoryComments } from "@/db/repositories/comments";
+import { listStories } from "@/db/repositories/stories";
+import { resolveReadActorId } from "@/lib/auth-actor";
 import { resolveOrSyncStoryBySlug } from "@/lib/live-sync";
 import { enrichStoryForReader } from "@/lib/article-reader";
 import { CATEGORY_STYLE } from "@/lib/constants";
-import { getReaderIdFromCookies } from "@/lib/reader";
 import { formatRelativeTime } from "@/lib/utils";
 import { StoryReactionBar } from "@/components/stories/StoryReactionBar";
 import { StoryImage } from "@/components/feed/StoryImage";
@@ -45,18 +46,17 @@ function formatPublishedDate(iso: string): string {
 }
 
 export default async function StoryPage({ params }: { params: { slug: string } }) {
-  const readerId = getReaderIdFromCookies();
+  const readerId = await resolveReadActorId();
   const story = await resolveOrSyncStoryBySlug(params.slug, readerId);
   if (!story) notFound();
 
-  const [enriched, comments] = await Promise.all([
+  const [enriched, comments, relatedStories] = await Promise.all([
     enrichStoryForReader(story),
-    Promise.resolve(getStoryComments(story.id)),
+    listStoryComments(story.id),
+    listStories({ category: story.category, limit: 6, readerId }),
   ]);
 
-  const related = getStories({ category: story.category, limit: 6, readerId }).filter(
-    (s) => s.id !== story.id
-  );
+  const related = relatedStories.filter((s) => s.id !== story.id);
   const catStyle = CATEGORY_STYLE[story.category];
 
   const displayAuthor = enriched.author || story.author;

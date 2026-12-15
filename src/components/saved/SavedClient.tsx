@@ -27,6 +27,10 @@ export function SavedClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ storyId }),
     });
+    if (res.status === 401) {
+      window.location.href = "/login?next=/saved";
+      return;
+    }
     if (res.ok) {
       setItems((prev) => prev.filter((s) => s.id !== storyId));
     }
@@ -54,6 +58,10 @@ export function SavedClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topics, keywords }),
       });
+      if (res.status === 401) {
+        window.location.href = "/login?next=/saved";
+        return;
+      }
       if (res.ok) {
         setWatchlistSavedMsg("Preferences saved.");
         setTimeout(() => setWatchlistSavedMsg(""), 3000);

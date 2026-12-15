@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import * as schema from "@/db/schema";
-import { getStories } from "@/db/queries";
+import { createUserStory, listStories } from "@/db/repositories/stories";
+import { requireWriteActorContext, resolveReadActorId } from "@/lib/auth-actor";
 import { internalError, readJsonBody } from "@/lib/api-utils";
-import { getReaderIdFromCookies } from "@/lib/reader";
-import { CATEGORIES, CATEGORY_STYLE } from "@/lib/constants";
-import { extractDomain, isSafeHttpUrl, slugify } from "@/lib/utils";
+import { CATEGORIES } from "@/lib/constants";
+import { attachReaderCookie } from "@/lib/reader";
+import { isSafeHttpUrl } from "@/lib/utils";
 import type { StoryCategory } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -25,9 +23,9 @@ export async function GET(request: Request) {
     const rawLimit = Number(searchParams.get("limit"));
     const limit =
       Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 120) : 80;
-    const readerId = getReaderIdFromCookies();
+    const readerId = await resolveReadActorId();
 
-    const items = getStories({ category, source, sort, query, limit, readerId });
+    const items = await listStories({ category, source, sort, query, limit, readerId });
     return NextResponse.json({ items, stories: items });
   } catch (err: unknown) {
     return internalError("GET /api/stories", err, "Failed to load threads.");
@@ -36,6 +34,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const actor = await requireWriteActorContext();
+    if (actor.errorResponse) return actor.errorResponse;
+
     const body = await readJsonBody<{
       title?: unknown;
       summary?: unknown;
@@ -55,8 +56,9 @@ export async function POST(request: Request) {
     const title = String(body.title ?? "").trim().slice(0, 180);
     const summary = String(body.summary ?? "").trim().slice(0, 1000);
     const sourceUrl = String(body.sourceUrl ?? "https://kyber.forum").trim().slice(0, 500);
-    const author =
-      (String(body.author ?? "Community Member").trim() || "Community Member").slice(0, 50);
+    const fallbackAuthor =
+      actor.profile?.displayName || actor.profile?.username || "Community Member";
+    const author = (String(body.author ?? "").trim() || fallbackAuthor).slice(0, 50);
     const category: StoryCategory = CATEGORIES.includes(body.category as StoryCategory)
       ? (body.category as StoryCategory)
       : "Tech";
@@ -99,53 +101,24 @@ export async function POST(request: Request) {
           .slice(0, 3)
       : [summary, whyItMatters];
 
-    const { db } = getDb();
-    const baseSlug = slugify(title).slice(0, 60) || `post-${Date.now()}`;
-    const existingSlug = db
-      .select({ id: schema.stories.id })
-      .from(schema.stories)
-      .where(eq(schema.stories.slug, baseSlug))
-      .get();
-    const slug = existingSlug ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
-    const now = new Date().toISOString();
+    const created = await createUserStory({
+      authorId: actor.user?.id ?? null,
+      title,
+      summary,
+      sourceUrl,
+      author,
+      category,
+      whyItMatters,
+      bullCase,
+      bearCase,
+      crispyTake: bullets,
+      sourceName: body.sourceName
+        ? String(body.sourceName).trim().slice(0, 40)
+        : "Kyber",
+    });
 
-    const created = db
-      .insert(schema.stories)
-      .values({
-        slug,
-        title,
-        summary,
-        crispyTakeJson: JSON.stringify(bullets),
-        whyItMatters,
-        bullCase,
-        bearCase,
-        signalScore: 80,
-        body: `${summary}\n\n${whyItMatters}`,
-        category,
-        sourceName: body.sourceName
-          ? String(body.sourceName).trim().slice(0, 40)
-          : "Kyber",
-        sourceUrl,
-        domain: extractDomain(sourceUrl),
-        author,
-        readMinutes: 2,
-        coverVariant: CATEGORY_STYLE[category].cover,
-        isFeatured: false,
-        isBreaking: true,
-        upvotes: 1,
-        fireCount: 1,
-        mindblownCount: 0,
-        bullishCount: 1,
-        skepticCount: 0,
-        commentCount: 0,
-        repoStatsJson: "{}",
-        publishedAt: now,
-        createdAt: now,
-      })
-      .returning()
-      .get();
-
-    return NextResponse.json({ story: created }, { status: 201 });
+    const response = NextResponse.json({ story: created }, { status: 201 });
+    return attachReaderCookie(response, actor.actorId, actor.isReaderCookieNew);
   } catch (err: unknown) {
     return internalError("POST /api/stories", err, "Failed to publish thread.");
   }

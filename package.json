@@ -9,6 +9,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "db:seed": "tsx src/db/run-seed.ts",
+    "db:push:pg": "tsx src/db/pg/apply-migrations.ts",
     "db:migrate:pg": "tsx src/db/pg/migrate-from-sqlite.ts",
     "test": "vitest run"
   },

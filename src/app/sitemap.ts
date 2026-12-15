@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
-import { getStories } from "@/db/queries";
+import { listStories } from "@/db/repositories/stories";
 import { SITE_CONFIG } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_CONFIG.url.replace(/\/$/, "");
-  const items = getStories({ limit: 50 });
+  const items = await listStories({ limit: 50 });
 
   return [
     { url: `${baseUrl}/`, lastModified: new Date(), changeFrequency: "hourly", priority: 1 },

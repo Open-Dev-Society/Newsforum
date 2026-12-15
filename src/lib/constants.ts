@@ -6,6 +6,10 @@ export const SITE_CONFIG = {
   tagline: "Real-time tech dispatches, research papers, and builder debate.",
   description:
     "Kyber syncs Hacker News, GitHub Trending, Lobsters, Hugging Face Papers, Spaceflight News, DEV, CoinGecko, and equity tickers continuously.",
+  footerHeadline: "Signal over noise.",
+  footerDescription:
+    "Kyber is an open-source tech newsroom and community forum under Open Dev Society—syncing Hacker News, GitHub, Lobsters, HF Papers, Spaceflight, DEV, and live markets into citation-first threads.",
+  repoUrl: "https://github.com/Open-Dev-Society/Newsforum",
   url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
 };
 

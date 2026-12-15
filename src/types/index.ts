@@ -89,6 +89,64 @@ export interface MarketSnapshot {
   updatedAt: string;
 }
 
+export type MarketChartRange = "1d" | "7d" | "30d" | "90d" | "1y";
+
+export interface MarketAssetItem {
+  symbol: string;
+  name: string;
+  kind: "crypto" | "tech";
+  coingeckoId?: string;
+  rank?: number;
+  image?: string | null;
+  price: number;
+  change1h?: number | null;
+  change24h: number;
+  change7d?: number | null;
+  high24h?: number | null;
+  low24h?: number | null;
+  marketCap?: number | null;
+  volume24h?: number | null;
+  circulatingSupply?: number | null;
+  ath?: number | null;
+  athChangePct?: number | null;
+  fiftyTwoWeekHigh?: number | null;
+  fiftyTwoWeekLow?: number | null;
+  sparkline: number[];
+  sourceLabel: string;
+  isLive: boolean;
+  updatedAt: string;
+}
+
+export interface MarketOverviewSummary {
+  totalCryptoMarketCap: number;
+  totalCryptoVolume24h: number;
+  btcDominancePct: number | null;
+  advancers: number;
+  decliners: number;
+  cryptoCount: number;
+  equityCount: number;
+}
+
+export interface MarketReportDetail {
+  asset: MarketAssetItem;
+  range: MarketChartRange;
+  points: Array<{ timestamp: number; price: number }>;
+  stats: {
+    open: number;
+    high: number;
+    low: number;
+    avgPrice: number;
+    periodReturnPct: number;
+    volatilityPct: number;
+  };
+  analysis: {
+    regime: "Bullish Momentum" | "Range-Bound" | "Pullback / Consolidation";
+    summary: string;
+    keyLevels: string[];
+    highlights: string[];
+  };
+}
+
 export interface PollOption {
   label: string;
   votes: number;

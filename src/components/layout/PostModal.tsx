@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CATEGORIES } from "@/lib/constants";
+import { cacheStoriesInBrowser } from "@/lib/story-cache";
 import type { StoryCategory } from "@/types";
 import { AlertCircle, Send, X } from "lucide-react";
 
@@ -54,6 +55,7 @@ export function PostModal({
       onClose();
       onCreated?.();
       if (data.story?.slug) {
+        cacheStoriesInBrowser([data.story]);
         router.push(`/story/${data.story.slug}`);
       }
     } catch (err: unknown) {

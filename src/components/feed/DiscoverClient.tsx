@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CATEGORIES, CATEGORY_STYLE, LIVE_SOURCES, STANCE_META } from "@/lib/constants";
 import { cn, formatRelativeTime } from "@/lib/utils";
+import { cacheStoriesInBrowser } from "@/lib/story-cache";
 import type {
   CommentStance,
   MarketSnapshot,
@@ -163,6 +164,10 @@ export function DiscoverClient({
     window.addEventListener("openforum:feed-updated", onFeedUpdated);
     return () => window.removeEventListener("openforum:feed-updated", onFeedUpdated);
   }, [refreshFromServer]);
+
+  useEffect(() => {
+    cacheStoriesInBrowser(stories);
+  }, [stories]);
 
   // Quiet background sync check when stale (> 2 min) while tab is visible
   useEffect(() => {

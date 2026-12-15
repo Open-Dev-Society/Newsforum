@@ -1,9 +1,10 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, like } from "drizzle-orm";
 import { getDb } from "@/db";
 import * as schema from "@/db/schema";
+import { getStoryBySlug } from "@/db/queries";
 import { CATEGORY_STYLE } from "@/lib/constants";
 import { extractDomain, isSafeHttpUrl, slugify } from "@/lib/utils";
-import type { CoverVariant, RepoStats, StoryCategory } from "@/types";
+import type { CoverVariant, RepoStats, StoryCategory, StoryRecord } from "@/types";
 
 const COVER_ROTATION: CoverVariant[] = [
   "neural-orb",
@@ -825,6 +826,75 @@ export async function syncLiveMarkets(
   };
 }
 
+function insertNormalizedLiveStory(
+  item: NormalizedLiveStory,
+  idx: number,
+  existingSlugsSet: Set<string>,
+  now: string,
+  preferredSlug?: string
+): string {
+  const { db } = getDb();
+  let slug =
+    preferredSlug ||
+    slugify(item.title).slice(0, 64) ||
+    `story-${Date.now()}-${idx}`;
+  if (existingSlugsSet.has(slug)) {
+    slug = `${slug}-${Date.now().toString().slice(-4)}-${idx}`;
+  }
+  existingSlugsSet.add(slug);
+
+  const catStyle = CATEGORY_STYLE[item.category];
+  const coverVariant =
+    idx % 2 === 0 ? catStyle.cover : COVER_ROTATION[idx % COVER_ROTATION.length];
+
+  const intel = buildIntelligenceProfile(
+    item.title,
+    item.summary,
+    item.sourceName,
+    item.category,
+    item.repoStats,
+    item.upvotes
+  );
+  const bullets = item.bullets && item.bullets.length > 0 ? item.bullets : intel.bullets;
+
+  const bullishBase = Math.max(8, Math.floor(item.upvotes * 0.28));
+  const skepticBase = Math.max(3, Math.floor(bullishBase * 0.34));
+
+  db.insert(schema.stories)
+    .values({
+      slug,
+      title: item.title,
+      summary: item.summary,
+      crispyTakeJson: JSON.stringify(bullets),
+      whyItMatters: intel.whyItMatters,
+      bullCase: intel.bullCase,
+      bearCase: intel.bearCase,
+      signalScore: intel.signalScore,
+      body: item.bodyText || `${item.summary}\n\nIndexed live from ${item.sourceName}.`,
+      category: item.category,
+      sourceName: item.sourceName,
+      sourceUrl: item.sourceUrl,
+      domain: extractDomain(item.sourceUrl),
+      author: item.author,
+      readMinutes: item.bodyText && item.bodyText.length > 450 ? 3 : 2,
+      coverVariant,
+      isFeatured: false,
+      isBreaking: true,
+      upvotes: item.upvotes,
+      fireCount: Math.max(4, Math.floor(item.upvotes * 0.2)),
+      mindblownCount: Math.max(2, Math.floor(item.upvotes * 0.1)),
+      bullishCount: bullishBase,
+      skepticCount: skepticBase,
+      commentCount: 0,
+      repoStatsJson: JSON.stringify(item.repoStats),
+      publishedAt: item.publishedAt,
+      createdAt: now,
+    })
+    .run();
+
+  return slug;
+}
+
 export async function syncLiveEverything(
   fetchFn: typeof fetch = fetch
 ): Promise<{
@@ -943,61 +1013,7 @@ export async function syncLiveEverything(
       repoStatsJson: "{}",
     });
 
-    let slug = slugify(item.title).slice(0, 64) || `story-${Date.now()}-${i}`;
-    if (existingSlugs.has(slug)) {
-      slug = `${slug}-${Date.now().toString().slice(-4)}-${i}`;
-    }
-    existingSlugs.add(slug);
-
-    const catStyle = CATEGORY_STYLE[item.category];
-    const coverVariant =
-      i % 2 === 0 ? catStyle.cover : COVER_ROTATION[i % COVER_ROTATION.length];
-
-    const intel = buildIntelligenceProfile(
-      item.title,
-      item.summary,
-      item.sourceName,
-      item.category,
-      item.repoStats,
-      item.upvotes
-    );
-    const bullets = item.bullets && item.bullets.length > 0 ? item.bullets : intel.bullets;
-
-    const bullishBase = Math.max(8, Math.floor(item.upvotes * 0.28));
-    const skepticBase = Math.max(3, Math.floor(bullishBase * 0.34));
-
-    db.insert(schema.stories)
-      .values({
-        slug,
-        title: item.title,
-        summary: item.summary,
-        crispyTakeJson: JSON.stringify(bullets),
-        whyItMatters: intel.whyItMatters,
-        bullCase: intel.bullCase,
-        bearCase: intel.bearCase,
-        signalScore: intel.signalScore,
-        body: item.bodyText || `${item.summary}\n\nIndexed live from ${item.sourceName}.`,
-        category: item.category,
-        sourceName: item.sourceName,
-        sourceUrl: item.sourceUrl,
-        domain: extractDomain(item.sourceUrl),
-        author: item.author,
-        readMinutes: item.bodyText && item.bodyText.length > 450 ? 3 : 2,
-        coverVariant,
-        isFeatured: false,
-        isBreaking: true,
-        upvotes: item.upvotes,
-        fireCount: Math.max(4, Math.floor(item.upvotes * 0.2)),
-        mindblownCount: Math.max(2, Math.floor(item.upvotes * 0.1)),
-        bullishCount: bullishBase,
-        skepticCount: skepticBase,
-        commentCount: 0,
-        repoStatsJson: JSON.stringify(item.repoStats),
-        publishedAt: item.publishedAt,
-        createdAt: now,
-      })
-      .run();
-
+    insertNormalizedLiveStory(item, i, existingSlugs, now);
     insertedStories += 1;
   }
 
@@ -1114,4 +1130,136 @@ export async function syncLiveMarketsIfStale(
 
   const res = await activeMarketSyncPromise;
   return { triggered: true, updated: res.updated };
+}
+
+function findStoryBySlugOrCollision(slug: string, readerId?: string): StoryRecord | null {
+  const exact = getStoryBySlug(slug, readerId);
+  if (exact) return exact;
+
+  const { db } = getDb();
+  const baseSlug = slug.replace(/-\d{4}-\d+$/, "");
+  if (!baseSlug) return null;
+
+  const candidates = db
+    .select({ slug: schema.stories.slug })
+    .from(schema.stories)
+    .where(like(schema.stories.slug, `${baseSlug.slice(0, 32)}%`))
+    .limit(8)
+    .all();
+
+  for (const c of candidates) {
+    if (c.slug === slug || c.slug.replace(/-\d{4}-\d+$/, "") === baseSlug) {
+      return getStoryBySlug(c.slug, readerId);
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves a story slug even across cold serverless containers by syncing live feeds
+ * on cache miss and falling back to HN Algolia search for recently rotated items.
+ */
+export async function resolveOrSyncStoryBySlug(
+  slug: string,
+  readerId?: string,
+  fetchFn: typeof fetch = fetch
+): Promise<StoryRecord | null> {
+  const initial = findStoryBySlugOrCollision(slug, readerId);
+  if (initial) return initial;
+
+  try {
+    await syncLiveIfStale(25_000);
+  } catch {
+    // Continue to targeted lookup if full sync fails.
+  }
+
+  const afterSync = findStoryBySlugOrCollision(slug, readerId);
+  if (afterSync) return afterSync;
+
+  const queryText = slug.replace(/-\d{4}-\d+$/, "").replace(/-/g, " ").trim();
+  if (!queryText) return null;
+
+  try {
+    const res = await fetchFn(
+      `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(queryText)}&tags=story&hitsPerPage=8`,
+      { signal: AbortSignal.timeout(4000), cache: "no-store" }
+    );
+    if (!res.ok) return null;
+
+    const payload = (await res.json()) as {
+      hits?: Array<{
+        objectID?: string;
+        title?: string;
+        url?: string | null;
+        author?: string;
+        points?: number;
+        num_comments?: number;
+        story_text?: string | null;
+        created_at?: string;
+      }>;
+    };
+
+    const baseSlug = slug.replace(/-\d{4}-\d+$/, "");
+    const match = (payload.hits ?? []).find((hit) => {
+      if (!hit.title) return false;
+      const hitSlug = slugify(stripHtml(hit.title)).slice(0, 64);
+      return (
+        hitSlug === baseSlug ||
+        (baseSlug.length >= 16 && hitSlug.startsWith(baseSlug.slice(0, 24)))
+      );
+    });
+
+    if (!match || !match.title) return null;
+
+    const cleanTitle = stripHtml(match.title);
+    const sourceUrl =
+      match.url && isSafeHttpUrl(match.url)
+        ? match.url
+        : `https://news.ycombinator.com/item?id=${match.objectID}`;
+    const { db } = getDb();
+    const existingByUrl = db
+      .select({ slug: schema.stories.slug })
+      .from(schema.stories)
+      .where(eq(schema.stories.sourceUrl, sourceUrl))
+      .get();
+    if (existingByUrl) {
+      return getStoryBySlug(existingByUrl.slug, readerId);
+    }
+
+    const hnScore = Number(match.points ?? 40);
+    const hnComments = Number(match.num_comments ?? 0);
+    const cleanText = match.story_text ? stripHtml(match.story_text).slice(0, 220) : "";
+    const ogImage = await fetchArticleOgImage(sourceUrl, fetchFn).catch(() => undefined);
+
+    const existingSlugs = new Set(
+      db.select({ slug: schema.stories.slug }).from(schema.stories).all().map((r) => r.slug)
+    );
+    const insertedSlug = insertNormalizedLiveStory(
+      {
+        title: cleanTitle,
+        summary:
+          cleanText ||
+          `Ranked among top engineering discussions on Hacker News (${hnScore} pts, ${hnComments} replies).`,
+        sourceName: "Hacker News",
+        sourceUrl,
+        author: match.author || "HN Builder",
+        category: classifyStoryCategory(cleanTitle),
+        upvotes: Math.max(12, hnScore),
+        repoStats: {
+          hnScore,
+          hnComments,
+          ...(ogImage ? { imageUrl: ogImage } : {}),
+        },
+        publishedAt: match.created_at || new Date().toISOString(),
+      },
+      0,
+      existingSlugs,
+      new Date().toISOString(),
+      slug
+    );
+
+    return getStoryBySlug(insertedSlug, readerId);
+  } catch {
+    return null;
+  }
 }

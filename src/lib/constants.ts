@@ -9,6 +9,66 @@ export const SITE_CONFIG = {
   url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
 };
 
+export interface OrgHandle {
+  id: "website" | "github" | "x" | "discord" | "linkedin" | "email";
+  platform: string;
+  handle: string;
+  href: string;
+  external: boolean;
+}
+
+export const ORGANIZATION_CONFIG = {
+  name: "Open Dev Society",
+  shortMark: "ODS",
+  tagline: "Open-source projects, free education & collaborative engineering",
+  website: "https://opendevsociety.org",
+  email: "opendevsociety@gmail.com",
+  handles: [
+    {
+      id: "website",
+      platform: "Website",
+      handle: "opendevsociety.org",
+      href: "https://opendevsociety.org",
+      external: true,
+    },
+    {
+      id: "github",
+      platform: "GitHub",
+      handle: "Open-Dev-Society",
+      href: "https://github.com/Open-Dev-Society",
+      external: true,
+    },
+    {
+      id: "x",
+      platform: "X",
+      handle: "@opendevsociety",
+      href: "https://x.com/opendevsociety",
+      external: true,
+    },
+    {
+      id: "discord",
+      platform: "Discord",
+      handle: "discord.gg/9xywA3pj",
+      href: "https://discord.gg/9xywA3pj",
+      external: true,
+    },
+    {
+      id: "linkedin",
+      platform: "LinkedIn",
+      handle: "opendevsociety-in",
+      href: "https://www.linkedin.com/company/opendevsociety-in/",
+      external: true,
+    },
+    {
+      id: "email",
+      platform: "Email",
+      handle: "opendevsociety@gmail.com",
+      href: "mailto:opendevsociety@gmail.com",
+      external: false,
+    },
+  ] satisfies OrgHandle[],
+};
+
 export const LIVE_SOURCES = [
   { key: "Hacker News", short: "HN", color: "#D94E28" },
   { key: "GitHub Trending", short: "GitHub", color: "var(--dot-github)" },

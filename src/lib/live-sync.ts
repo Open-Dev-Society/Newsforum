@@ -233,7 +233,12 @@ export function extractOgImageFromHtml(html: string, baseUrl: string): string | 
       continue;
     }
     const contentMatch = tag.match(/content=["']([^"']+)["']/i);
-    if (contentMatch?.[1]) candidates.push(contentMatch[1].trim());
+    if (contentMatch?.[1]) {
+      const decoded = contentMatch[1]
+        .trim()
+        .replace(/&amp;|&#38;|&#x26;/gi, "&");
+      candidates.push(decoded);
+    }
   }
 
   for (const raw of candidates) {

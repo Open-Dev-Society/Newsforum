@@ -26,6 +26,13 @@ function mapStory(
   bookmarkedSet?: Set<number>
 ): StoryRecord {
   const repoStats = parseJson<RepoStats>(row.repoStatsJson ?? "{}", {});
+  const normalizedImageUrl = repoStats.imageUrl
+    ? repoStats.imageUrl.replace(/&amp;|&#38;|&#x26;/gi, "&")
+    : null;
+  if (normalizedImageUrl) {
+    repoStats.imageUrl = normalizedImageUrl;
+  }
+
   return {
     id: row.id,
     slug: row.slug,
@@ -57,7 +64,7 @@ function mapStory(
     skepticCount: row.skepticCount ?? 0,
     commentCount: row.commentCount,
     repoStats,
-    imageUrl: repoStats.imageUrl ?? null,
+    imageUrl: normalizedImageUrl,
     publishedAt: row.publishedAt,
     createdAt: row.createdAt,
     myReactions: reactionsByStory?.get(row.id) ?? [],

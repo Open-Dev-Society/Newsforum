@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 interface StoryImageProps {
@@ -10,12 +10,28 @@ interface StoryImageProps {
 }
 
 export function StoryImage({ src, alt, className }: StoryImageProps) {
+  const normalizedSrc = src ? src.replace(/&amp;|&#38;|&#x26;/gi, "&").trim() : "";
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  if (!src || failed) return null;
+  useEffect(() => {
+    setFailed(false);
+    const img = imgRef.current;
+    if (img?.complete) {
+      if (img.naturalWidth > 0) {
+        setLoaded(true);
+      } else {
+        setFailed(true);
+      }
+    } else {
+      setLoaded(false);
+    }
+  }, [normalizedSrc]);
 
-  const isGitHubOg = src.includes("opengraph.githubassets.com");
+  if (!normalizedSrc || failed) return null;
+
+  const isGitHubOg = normalizedSrc.includes("opengraph.githubassets.com");
 
   return (
     <div
@@ -28,21 +44,20 @@ export function StoryImage({ src, alt, className }: StoryImageProps) {
       {!loaded && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-surface-2"
+          className="absolute inset-0 bg-surface-2 pointer-events-none"
         />
       )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={src}
+        ref={imgRef}
+        src={normalizedSrc}
         alt={alt}
-        loading="lazy"
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
         className={cn(
-          "w-full h-full block transition-opacity duration-200",
-          isGitHubOg ? "object-contain" : "object-cover",
-          loaded ? "opacity-100" : "opacity-0"
+          "relative w-full h-full block",
+          isGitHubOg ? "object-contain" : "object-cover"
         )}
       />
     </div>

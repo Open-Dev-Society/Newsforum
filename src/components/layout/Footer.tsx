@@ -1,7 +1,15 @@
 import React from "react";
 import Link from "next/link";
 import { ORGANIZATION_CONFIG, type OrgHandle } from "@/lib/constants";
-import { Globe, Mail } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Globe, Mail } from "lucide-react";
+
+const KYBER_FOOTER_LINKS = [
+  { label: "Front Page", note: "live feed", href: "/" },
+  { label: "Debates", note: "threads & polls", href: "/forum" },
+  { label: "Markets", note: "crypto & equities", href: "/markets" },
+  { label: "Saved", note: "bookmarks & topics", href: "/saved" },
+  { label: "RSS Feed", note: "feed.xml", href: "/feed.xml" },
+];
 
 function OrgHandleIcon({ id }: { id: OrgHandle["id"] }) {
   switch (id) {
@@ -38,77 +46,182 @@ function OrgHandleIcon({ id }: { id: OrgHandle["id"] }) {
 
 export function Footer() {
   return (
-    <footer className="border-t border-line bg-surface mt-12">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 space-y-4 text-xs text-muted">
-        {/* Open Dev Society Organization & Official Handles */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-line/70">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <a
-              href={ORGANIZATION_CONFIG.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 font-semibold text-ink hover:text-flame transition-colors"
-            >
-              <span className="px-1.5 py-0.5 rounded bg-ink text-canvas font-mono text-[10px] font-bold tracking-wider uppercase">
+    <footer className="border-t border-line bg-surface mt-14 overflow-hidden">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-8">
+        {/* Top Split Hero CTA */}
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-subtle">
+              <span className="px-1.5 py-0.5 rounded bg-ink text-canvas text-[10px] font-bold">
                 {ORGANIZATION_CONFIG.shortMark}
               </span>
-              <span>Built by {ORGANIZATION_CONFIG.name}</span>
-            </a>
-            <span className="hidden sm:inline text-line-strong" aria-hidden="true">
-              ·
-            </span>
-            <span className="text-muted">{ORGANIZATION_CONFIG.tagline}</span>
+              <span>{ORGANIZATION_CONFIG.name}</span>
+            </div>
+            <h2 className="font-display font-bold text-4xl sm:text-5xl lg:text-[56px] tracking-[-0.03em] leading-[0.95] text-ink">
+              {ORGANIZATION_CONFIG.ctaHeadline}
+            </h2>
+            <p className="max-w-[46ch] text-sm sm:text-[15px] leading-relaxed text-muted">
+              {ORGANIZATION_CONFIG.ctaDescription}
+            </p>
           </div>
 
-          <nav
-            aria-label="Open Dev Society official channels"
-            className="flex flex-wrap items-center gap-x-4 gap-y-2"
-          >
-            {ORGANIZATION_CONFIG.handles.map((item) => (
-              <a
-                key={item.id}
-                href={item.href}
-                target={item.external ? "_blank" : undefined}
-                rel={item.external ? "noopener noreferrer" : undefined}
-                aria-label={`${ORGANIZATION_CONFIG.name} on ${item.platform}: ${item.handle}`}
-                title={`${item.platform}: ${item.handle}`}
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted hover:text-flame transition-colors"
-              >
-                <OrgHandleIcon id={item.id} />
-                <span>{item.handle}</span>
-              </a>
-            ))}
-          </nav>
+          <div className="lg:col-span-5 flex flex-wrap lg:flex-col lg:items-end gap-2.5">
+            <a
+              href={ORGANIZATION_CONFIG.contributeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ods-cta-primary inline-flex items-center justify-center gap-2 rounded-md bg-flame text-white font-mono text-xs sm:text-[13px] font-medium px-5 py-3.5 transition-transform active:translate-y-px"
+            >
+              <span>Make your first contribution</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </a>
+            <a
+              href={ORGANIZATION_CONFIG.discordUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-line-strong bg-canvas text-ink hover:bg-ink hover:text-canvas font-mono text-xs sm:text-[13px] font-medium px-5 py-3.5 transition-colors active:translate-y-px"
+            >
+              <OrgHandleIcon id="discord" />
+              <span>Join the Discord</span>
+            </a>
+          </div>
         </div>
 
-        {/* Kyber Sources & Site Navigation */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 font-mono text-[11px]">
-            <span className="font-bold text-ink">KYBER</span>
-            <span className="hidden sm:inline">·</span>
-            <span>Live Sources: HN · GitHub · Lobsters · HF Papers · Spaceflight · DEV · CoinGecko · Yahoo Finance</span>
-          </div>
+        {/* Middle 3-Column Editorial Directory */}
+        <div className="mt-12 sm:mt-16 grid gap-10 md:grid-cols-12 md:gap-8">
+          {/* Column 1: ODS Pages */}
+          <nav aria-label="Open Dev Society pages" className="md:col-span-4">
+            <span className="block font-mono text-[11px] tracking-[0.1em] uppercase text-subtle mb-3">
+              Pages
+            </span>
+            <ul>
+              {ORGANIZATION_CONFIG.pages.map((page) => (
+                <li
+                  key={page.label}
+                  className="border-t border-line py-2.5 last:border-b"
+                >
+                  <a
+                    href={page.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-baseline justify-between gap-3 text-muted hover:text-ink transition-colors"
+                  >
+                    <span className="text-[14px] font-medium text-ink group-hover:text-flame transition-colors">
+                      {page.label}
+                    </span>
+                    <span className="font-mono text-[11px] text-subtle group-hover:text-muted transition-colors">
+                      {page.note}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-          <div className="flex items-center gap-4 text-xs">
-            <Link href="/" className="hover:text-ink transition-colors">
-              Front Page
-            </Link>
-            <Link href="/forum" className="hover:text-ink transition-colors">
-              Debates
-            </Link>
-            <Link href="/markets" className="hover:text-ink transition-colors">
-              Markets
-            </Link>
-            <Link href="/saved" className="hover:text-ink transition-colors">
-              Saved
-            </Link>
-            <Link
-              href="/feed.xml"
-              className="font-mono text-[11px] text-flame hover:underline"
+          {/* Column 2: Find Us (Handles) */}
+          <nav aria-label="Open Dev Society official channels" className="md:col-span-5">
+            <span className="block font-mono text-[11px] tracking-[0.1em] uppercase text-subtle mb-3">
+              Find Us
+            </span>
+            <ul>
+              {ORGANIZATION_CONFIG.handles.map((item) => (
+                <li
+                  key={item.id}
+                  className="border-t border-line py-2.5 last:border-b"
+                >
+                  <a
+                    href={item.href}
+                    target={item.external ? "_blank" : undefined}
+                    rel={item.external ? "noopener noreferrer" : undefined}
+                    aria-label={`${ORGANIZATION_CONFIG.name} on ${item.platform}: ${item.handle}`}
+                    className="group grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3 text-muted hover:text-ink transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2 text-[13px] text-muted group-hover:text-ink transition-colors">
+                      <OrgHandleIcon id={item.id} />
+                      <span>{item.platform}</span>
+                    </span>
+                    <span className="font-mono text-[12px] text-ink group-hover:text-flame truncate transition-colors">
+                      {item.handle}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {/* Column 3: Kyber Wire & Governance */}
+          <div className="md:col-span-3 flex flex-col justify-between">
+            <nav aria-label="Kyber sections">
+              <span className="block font-mono text-[11px] tracking-[0.1em] uppercase text-subtle mb-3">
+                Kyber Wire
+              </span>
+              <ul>
+                {KYBER_FOOTER_LINKS.map((link) => (
+                  <li
+                    key={link.href}
+                    className="border-t border-line py-2.5 last:border-b"
+                  >
+                    <Link
+                      href={link.href}
+                      className="group flex items-baseline justify-between gap-3 text-muted hover:text-ink transition-colors"
+                    >
+                      <span className="text-[14px] font-medium text-ink group-hover:text-flame transition-colors">
+                        {link.label}
+                      </span>
+                      <span className="font-mono text-[11px] text-subtle group-hover:text-muted transition-colors">
+                        {link.note}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            <a
+              href={ORGANIZATION_CONFIG.codeOfConductUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex items-center gap-1.5 font-mono text-[12px] text-muted hover:text-flame transition-colors"
             >
-              RSS
-            </Link>
+              <span>Code of conduct</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
           </div>
+        </div>
+
+        {/* Bottom Copyright & Source Bar */}
+        <div className="mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-line pt-4 font-mono text-[11px] text-subtle">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>© 2026 {ORGANIZATION_CONFIG.name} · free, open source</span>
+            <span className="hidden sm:inline" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-muted">
+              Kyber Live Sources: HN · GitHub · Lobsters · HF Papers · Spaceflight · DEV · CoinGecko · Yahoo Finance
+            </span>
+          </div>
+          <a
+            href={ORGANIZATION_CONFIG.repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-muted hover:text-flame transition-colors"
+          >
+            <span>This site is open source</span>
+            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+        </div>
+
+        {/* Giant Halftone Open Dev Society Wordmark */}
+        <div aria-hidden="true" className="ods-wordmark-wrap mt-8 sm:mt-12">
+          <span className="ods-wordmark-layer ods-wordmark-bottom">
+            {ORGANIZATION_CONFIG.name}
+          </span>
+          <span className="ods-wordmark-layer ods-wordmark-mid">
+            {ORGANIZATION_CONFIG.name}
+          </span>
+          <span className="ods-wordmark-layer ods-wordmark-top">
+            {ORGANIZATION_CONFIG.name}
+          </span>
         </div>
       </div>
     </footer>

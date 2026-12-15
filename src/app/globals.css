@@ -161,8 +161,81 @@
   animation: fadeSlideUp 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Open Dev Society halftone footer wordmark in Kyber Burnt Vermilion */
+.ods-wordmark-wrap {
+  container-type: inline-size;
+  display: grid;
+  user-select: none;
+  overflow: hidden;
+}
+
+.ods-wordmark-layer {
+  grid-column-start: 1;
+  grid-row-start: 1;
+  display: block;
+  font-family: "Bricolage Grotesque", "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.85rem, 12.4cqi, 9.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+
+.ods-wordmark-bottom {
+  clip-path: inset(72% 0 0 0);
+  background-image: conic-gradient(at 2px 2px, transparent 75%, var(--accent) 0);
+  background-size: 4px 4px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ods-wordmark-mid {
+  clip-path: inset(40% 0 28% 0);
+  background-image: repeating-conic-gradient(var(--accent) 0 25%, transparent 0 50%);
+  background-size: 4px 4px;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ods-wordmark-top {
+  clip-path: inset(0 0 60% 0);
+  color: var(--accent);
+  transition: clip-path 0.35s steps(8, end);
+}
+
+.ods-wordmark-wrap:hover .ods-wordmark-top {
+  clip-path: inset(0);
+}
+
+.ods-cta-primary {
+  position: relative;
+  isolation: isolate;
+}
+
+.ods-cta-primary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-image: repeating-conic-gradient(rgba(20, 20, 19, 0.22) 0 25%, transparent 0 50%);
+  background-size: 4px 4px;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.28s steps(6, end);
+}
+
+.ods-cta-primary:hover::before {
+  clip-path: inset(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-fade-up {
     animation: none !important;
+  }
+  .ods-wordmark-top,
+  .ods-cta-primary::before {
+    transition: none !important;
   }
 }

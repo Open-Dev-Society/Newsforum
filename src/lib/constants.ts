@@ -21,28 +21,28 @@ export const ORGANIZATION_CONFIG = {
   name: "Open Dev Society",
   shortMark: "ODS",
   tagline: "Open-source projects, free education & collaborative engineering",
+  ctaHeadline: "Build it with us.",
+  ctaDescription:
+    "Free, open-source tools made in public by developers, founders and creators. Pick a project; your first change can ship this week.",
   website: "https://opendevsociety.org",
+  contributeUrl: "https://opendevsociety.org/contribute",
+  discordUrl: "https://discord.gg/9xywA3pj",
+  codeOfConductUrl: "https://opendevsociety.org/contribute#values",
+  repoUrl: "https://github.com/Open-Dev-Society/Newsforum",
   email: "opendevsociety@gmail.com",
+  pages: [
+    { label: "Projects", note: "the work", href: "https://opendevsociety.org/projects" },
+    { label: "Contributors", note: "the people", href: "https://opendevsociety.org/contributors" },
+    { label: "Manifesto", note: "what we believe", href: "https://opendevsociety.org/manifesto" },
+    { label: "Contribute", note: "start here", href: "https://opendevsociety.org/contribute" },
+    { label: "What people say", note: "press, partners", href: "https://opendevsociety.org/word-of-mouth" },
+  ],
   handles: [
-    {
-      id: "website",
-      platform: "Website",
-      handle: "opendevsociety.org",
-      href: "https://opendevsociety.org",
-      external: true,
-    },
     {
       id: "github",
       platform: "GitHub",
       handle: "Open-Dev-Society",
       href: "https://github.com/Open-Dev-Society",
-      external: true,
-    },
-    {
-      id: "x",
-      platform: "X",
-      handle: "@opendevsociety",
-      href: "https://x.com/opendevsociety",
       external: true,
     },
     {
@@ -60,11 +60,25 @@ export const ORGANIZATION_CONFIG = {
       external: true,
     },
     {
+      id: "x",
+      platform: "X",
+      handle: "@opendevsociety",
+      href: "https://x.com/opendevsociety",
+      external: true,
+    },
+    {
       id: "email",
       platform: "Email",
       handle: "opendevsociety@gmail.com",
       href: "mailto:opendevsociety@gmail.com",
       external: false,
+    },
+    {
+      id: "website",
+      platform: "Website",
+      handle: "opendevsociety.org",
+      href: "https://opendevsociety.org",
+      external: true,
     },
   ] satisfies OrgHandle[],
 };

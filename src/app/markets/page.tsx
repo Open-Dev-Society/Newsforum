@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getMarketSnapshots, getStories } from "@/db/queries";
+import { syncLiveMarketsIfStale } from "@/lib/live-sync";
 import { getReaderIdFromCookies } from "@/lib/reader";
 import { MarketsClient } from "@/components/markets/MarketsClient";
 
@@ -10,7 +11,8 @@ export const metadata: Metadata = {
   description: "Live CoinGecko crypto and Yahoo Finance equity quotes paired with capital threads.",
 };
 
-export default function MarketsPage() {
+export default async function MarketsPage() {
+  await syncLiveMarketsIfStale(120_000);
   const readerId = getReaderIdFromCookies();
   const markets = getMarketSnapshots();
   const stories = getStories({ sort: "trending", limit: 24, readerId }).filter(

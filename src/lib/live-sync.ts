@@ -679,85 +679,145 @@ async function syncYahooEquities(
   return { updated };
 }
 
+function upsertCryptoSnapshot(symbol: string, price: number, changePct: number, now: string): boolean {
+  const { db } = getDb();
+  const existing = db
+    .select()
+    .from(schema.marketSnapshots)
+    .where(eq(schema.marketSnapshots.symbol, symbol))
+    .get();
+
+  if (!existing) return false;
+
+  let spark: number[] = [];
+  try {
+    spark = JSON.parse(existing.sparklineJson);
+  } catch {
+    spark = [];
+  }
+  const prevLast = spark[spark.length - 1] ?? price;
+  const needsRebase =
+    !existing.isLive && prevLast > 0 && Math.abs(price - prevLast) / price > 0.15;
+  let nextSpark: number[];
+  if (needsRebase) {
+    const baseStart = price / (1 + changePct / 100);
+    nextSpark = Array.from({ length: 7 }, (_, idx) => {
+      const t = idx / 6;
+      const wave = Math.sin(idx * 1.4) * Math.abs(price - baseStart) * 0.12;
+      return Number(
+        (baseStart + (price - baseStart) * t + (idx === 6 ? 0 : wave)).toFixed(2)
+      );
+    });
+  } else {
+    nextSpark = [...spark.slice(-6), price];
+  }
+  db.update(schema.marketSnapshots)
+    .set({
+      price,
+      changePct,
+      sparklineJson: JSON.stringify(nextSpark),
+      isLive: true,
+      updatedAt: now,
+    })
+    .where(eq(schema.marketSnapshots.id, existing.id))
+    .run();
+  return true;
+}
+
+async function syncCryptoFromCoinGecko(fetchFn: typeof fetch): Promise<number> {
+  const res = await fetchFn(
+    "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true",
+    { signal: AbortSignal.timeout(5000), cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(`CoinGecko status ${res.status}`);
+  const data = (await res.json()) as Record<
+    string,
+    { usd?: number; usd_24h_change?: number }
+  >;
+
+  const mapping: Array<{ id: string; symbol: string }> = [
+    { id: "bitcoin", symbol: "BTC" },
+    { id: "ethereum", symbol: "ETH" },
+    { id: "solana", symbol: "SOL" },
+  ];
+
+  const now = new Date().toISOString();
+  let updated = 0;
+  for (const m of mapping) {
+    const quote = data[m.id];
+    if (!quote || typeof quote.usd !== "number") continue;
+    const price = Number(quote.usd.toFixed(2));
+    const changePct = Number((quote.usd_24h_change ?? 0).toFixed(2));
+    if (upsertCryptoSnapshot(m.symbol, price, changePct, now)) {
+      updated += 1;
+    }
+  }
+  return updated;
+}
+
+async function syncCryptoFromKraken(fetchFn: typeof fetch): Promise<number> {
+  const res = await fetchFn(
+    "https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD",
+    { signal: AbortSignal.timeout(5000), cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(`Kraken status ${res.status}`);
+  const payload = (await res.json()) as {
+    error?: string[];
+    result?: Record<string, { c?: [string, string]; o?: string }>;
+  };
+  const result = payload.result;
+  if (!result) return 0;
+
+  const pairs: Array<{ keys: string[]; symbol: string }> = [
+    { keys: ["XXBTZUSD", "XBTUSD"], symbol: "BTC" },
+    { keys: ["XETHZUSD", "ETHUSD"], symbol: "ETH" },
+    { keys: ["SOLUSD"], symbol: "SOL" },
+  ];
+
+  const now = new Date().toISOString();
+  let updated = 0;
+  for (const p of pairs) {
+    const entry = p.keys.map((k) => result[k]).find(Boolean);
+    const last = entry?.c?.[0] ? Number(entry.c[0]) : NaN;
+    const open = entry?.o ? Number(entry.o) : NaN;
+    if (!Number.isFinite(last) || last <= 0) continue;
+    const price = Number(last.toFixed(2));
+    const changePct =
+      Number.isFinite(open) && open > 0
+        ? Number((((last - open) / open) * 100).toFixed(2))
+        : 0;
+    if (upsertCryptoSnapshot(p.symbol, price, changePct, now)) {
+      updated += 1;
+    }
+  }
+  return updated;
+}
+
 export async function syncLiveMarkets(
   fetchFn: typeof fetch = fetch
 ): Promise<{ updated: number; error?: string }> {
   let cryptoUpdated = 0;
   let cryptoErr: string | undefined;
 
-  try {
-    const res = await fetchFn(
-      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true",
-      { signal: AbortSignal.timeout(5000), cache: "no-store" }
-    );
-    if (!res.ok) throw new Error(`CoinGecko status ${res.status}`);
-    const data = (await res.json()) as Record<
-      string,
-      { usd?: number; usd_24h_change?: number }
-    >;
-
-    const mapping: Array<{ id: string; symbol: string }> = [
-      { id: "bitcoin", symbol: "BTC" },
-      { id: "ethereum", symbol: "ETH" },
-      { id: "solana", symbol: "SOL" },
-    ];
-
-    const { db } = getDb();
-    const now = new Date().toISOString();
-
-    for (const m of mapping) {
-      const quote = data[m.id];
-      if (!quote || typeof quote.usd !== "number") continue;
-      const price = Number(quote.usd.toFixed(2));
-      const changePct = Number((quote.usd_24h_change ?? 0).toFixed(2));
-
-      const existing = db
-        .select()
-        .from(schema.marketSnapshots)
-        .where(eq(schema.marketSnapshots.symbol, m.symbol))
-        .get();
-
-      if (existing) {
-        let spark: number[] = [];
-        try {
-          spark = JSON.parse(existing.sparklineJson);
-        } catch {
-          spark = [];
+  const syncCrypto = async () => {
+    try {
+      cryptoUpdated = await syncCryptoFromCoinGecko(fetchFn);
+    } catch (err: unknown) {
+      cryptoErr = err instanceof Error ? err.message : "Crypto sync unavailable";
+    }
+    if (cryptoUpdated === 0) {
+      try {
+        cryptoUpdated = await syncCryptoFromKraken(fetchFn);
+        if (cryptoUpdated > 0) cryptoErr = undefined;
+      } catch (err: unknown) {
+        if (!cryptoErr) {
+          cryptoErr = err instanceof Error ? err.message : "Crypto fallback unavailable";
         }
-        const prevLast = spark[spark.length - 1] ?? price;
-        const needsRebase =
-          !existing.isLive && prevLast > 0 && Math.abs(price - prevLast) / price > 0.15;
-        let nextSpark: number[];
-        if (needsRebase) {
-          const baseStart = price / (1 + changePct / 100);
-          nextSpark = Array.from({ length: 7 }, (_, idx) => {
-            const t = idx / 6;
-            const wave = Math.sin(idx * 1.4) * Math.abs(price - baseStart) * 0.12;
-            return Number(
-              (baseStart + (price - baseStart) * t + (idx === 6 ? 0 : wave)).toFixed(2)
-            );
-          });
-        } else {
-          nextSpark = [...spark.slice(-6), price];
-        }
-        db.update(schema.marketSnapshots)
-          .set({
-            price,
-            changePct,
-            sparklineJson: JSON.stringify(nextSpark),
-            isLive: true,
-            updatedAt: now,
-          })
-          .where(eq(schema.marketSnapshots.id, existing.id))
-          .run();
-        cryptoUpdated += 1;
       }
     }
-  } catch (err: unknown) {
-    cryptoErr = err instanceof Error ? err.message : "Crypto sync unavailable";
-  }
+  };
 
-  const eqRes = await syncYahooEquities(fetchFn);
+  const [, eqRes] = await Promise.all([syncCrypto(), syncYahooEquities(fetchFn)]);
   const totalUpdated = cryptoUpdated + eqRes.updated;
   return {
     updated: totalUpdated,
@@ -1009,4 +1069,49 @@ export async function syncLiveIfStale(maxAgeMs = 180_000): Promise<{
     updatedMarkets: result.updatedMarkets,
     lastSyncedAt: new Date().toISOString(),
   };
+}
+
+let activeMarketSyncPromise: Promise<{ updated: number; error?: string }> | null = null;
+let lastMarketSyncAttemptMs = 0;
+
+/**
+ * Syncs crypto and equity tickers if any snapshot is un-live or older than maxAgeMs,
+ * coalescing concurrent callers and applying a short cooldown after upstream failures.
+ */
+export async function syncLiveMarketsIfStale(
+  maxAgeMs = 120_000,
+  fetchFn: typeof fetch = fetch
+): Promise<{ triggered: boolean; updated: number }> {
+  const { db } = getDb();
+  const rows = db
+    .select({
+      isLive: schema.marketSnapshots.isLive,
+      updatedAt: schema.marketSnapshots.updatedAt,
+    })
+    .from(schema.marketSnapshots)
+    .all();
+
+  const allLive = rows.length > 0 && rows.every((r) => Boolean(r.isLive));
+  const oldestMs =
+    rows.length > 0
+      ? Math.min(...rows.map((r) => new Date(r.updatedAt).getTime() || 0))
+      : 0;
+
+  if (allLive && Date.now() - oldestMs < maxAgeMs) {
+    return { triggered: false, updated: 0 };
+  }
+
+  if (!activeMarketSyncPromise && Date.now() - lastMarketSyncAttemptMs < 20_000) {
+    return { triggered: false, updated: 0 };
+  }
+
+  if (!activeMarketSyncPromise) {
+    lastMarketSyncAttemptMs = Date.now();
+    activeMarketSyncPromise = syncLiveMarkets(fetchFn).finally(() => {
+      activeMarketSyncPromise = null;
+    });
+  }
+
+  const res = await activeMarketSyncPromise;
+  return { triggered: true, updated: res.updated };
 }

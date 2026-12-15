@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CATEGORY_STYLE } from "@/lib/constants";
 import type { MarketSnapshot, StoryRecord } from "@/types";
@@ -67,6 +67,54 @@ export function MarketsClient({
   const [assetFilter, setAssetFilter] = useState<"all" | "crypto" | "equities">("all");
   const [syncing, setSyncing] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
+
+  const fetchLatestMarkets = useCallback(async () => {
+    try {
+      const res = await fetch("/api/markets", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.markets)) {
+        setMarkets(data.markets);
+      }
+    } catch {
+      // Keep existing quotes if background refresh fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFeedUpdated = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (Array.isArray(detail?.markets)) {
+        setMarkets(detail.markets);
+      } else {
+        fetchLatestMarkets();
+      }
+      if (Array.isArray(detail?.stories)) {
+        setStories(
+          (detail.stories as StoryRecord[]).filter(
+            (s) => s.category === "Markets" || s.category === "Tech" || s.category === "AI"
+          )
+        );
+      }
+    };
+
+    window.addEventListener("openforum:feed-updated", onFeedUpdated);
+
+    if (initialMarkets.some((m) => !m.isLive)) {
+      fetchLatestMarkets();
+    }
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchLatestMarkets();
+      }
+    }, 60_000);
+
+    return () => {
+      window.removeEventListener("openforum:feed-updated", onFeedUpdated);
+      clearInterval(interval);
+    };
+  }, [fetchLatestMarkets, initialMarkets]);
 
   const syncNow = async () => {
     setSyncing(true);

@@ -311,7 +311,7 @@ async function fetchNasdaqMarketCap(symbol: string): Promise<number | null> {
           Accept: "application/json",
           "User-Agent": "Mozilla/5.0 (compatible; KyberNews/1.0)",
         },
-        signal: AbortSignal.timeout(3500),
+        signal: AbortSignal.timeout(5000),
         cache: "no-store",
       }
     );

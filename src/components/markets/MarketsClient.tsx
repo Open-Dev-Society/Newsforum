@@ -534,7 +534,11 @@ export function MarketsClient({
                         <PctBadge val={m.change7d} />
                       </td>
                       <td className="py-3 px-3 text-right hidden lg:table-cell font-mono text-xs text-ink tabular-nums">
-                        {formatCompactMoney(m.marketCap)}
+                        {m.marketCap
+                          ? formatCompactMoney(m.marketCap)
+                          : m.fiftyTwoWeekHigh
+                            ? `52W ${formatPrice(m.fiftyTwoWeekHigh)}`
+                            : formatPrice(m.high24h ?? m.price)}
                       </td>
                       <td className="py-3 px-3 text-right hidden md:table-cell font-mono text-xs text-muted tabular-nums">
                         {formatCompactMoney(m.volume24h)}

@@ -233,37 +233,17 @@ export function Footer() {
           </a>
         </div>
 
-        {/* Signature Halftone Kyber Wordmark + Open Dev Society Attribution */}
-        <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div aria-hidden="true" className="ods-wordmark-wrap">
-            <span className="ods-wordmark-layer ods-wordmark-bottom">
-              {SITE_CONFIG.name}
-            </span>
-            <span className="ods-wordmark-layer ods-wordmark-mid">
-              {SITE_CONFIG.name}
-            </span>
-            <span className="ods-wordmark-layer ods-wordmark-top">
-              {SITE_CONFIG.name}
-            </span>
-          </div>
-
-          <a
-            href={ORGANIZATION_CONFIG.website}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group inline-flex flex-col sm:items-end gap-1 pb-1 shrink-0"
-          >
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-subtle">
-              A project under
-            </span>
-            <span className="inline-flex items-center gap-2 font-display font-bold text-lg sm:text-xl tracking-tight text-ink group-hover:text-flame transition-colors">
-              <span className="px-1.5 py-0.5 rounded bg-ink text-canvas font-mono text-[10px] font-bold tracking-wider uppercase">
-                {ORGANIZATION_CONFIG.shortMark}
-              </span>
-              <span>{ORGANIZATION_CONFIG.name}</span>
-              <ArrowUpRight className="w-4 h-4 text-subtle group-hover:text-flame transition-colors" aria-hidden="true" />
-            </span>
-          </a>
+        {/* Full-Width Halftone Wordmark: Kyber · Open Dev Society */}
+        <div aria-hidden="true" className="ods-wordmark-wrap mt-8 sm:mt-12">
+          <span className="ods-wordmark-layer ods-wordmark-bottom">
+            {SITE_CONFIG.name} · {ORGANIZATION_CONFIG.name}
+          </span>
+          <span className="ods-wordmark-layer ods-wordmark-mid">
+            {SITE_CONFIG.name} · {ORGANIZATION_CONFIG.name}
+          </span>
+          <span className="ods-wordmark-layer ods-wordmark-top">
+            {SITE_CONFIG.name} · {ORGANIZATION_CONFIG.name}
+          </span>
         </div>
       </div>
     </footer>

@@ -163,14 +163,14 @@ export function Navbar() {
             </span>
 
             {ticker.length > 0 ? (
-              <div className="flex items-center divide-x divide-white/10 font-mono text-[11px] shrink-0">
+              <div className="flex items-center font-mono text-[11px] min-w-0 overflow-x-auto no-scrollbar snap-x snap-mandatory sm:divide-x sm:divide-white/10">
                 {ticker.slice(0, 6).map((m) => {
                   const up = m.changePct >= 0;
                   return (
                     <Link
                       key={m.symbol}
                       href="/markets"
-                      className="inline-flex items-center gap-1.5 px-3 first:pl-0 text-white/85 hover:text-white transition-colors"
+                      className="inline-flex w-full sm:w-auto shrink-0 snap-start items-center gap-1.5 sm:px-3 first:pl-0 text-white/85 hover:text-white transition-colors"
                     >
                       <span className="font-semibold text-white">{m.symbol}</span>
                       <span className="tabular-nums text-white/75">

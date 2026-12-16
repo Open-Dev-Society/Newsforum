@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       getLastSyncMetadata(),
       listMarketSnapshots(),
       staleRes.triggered || includeFeed
-        ? listStories({ sort: "trending", limit: 200, readerId })
+        ? listStories({ sort: "trending", limit: 350, readerId })
         : Promise.resolve(undefined),
     ]);
 
@@ -53,7 +53,7 @@ export async function POST() {
     const result = await syncLiveEverything();
     const readerId = await resolveReadActorId();
     const [stories, markets] = await Promise.all([
-      listStories({ sort: "trending", limit: 200, readerId }),
+      listStories({ sort: "trending", limit: 350, readerId }),
       listMarketSnapshots(),
     ]);
 

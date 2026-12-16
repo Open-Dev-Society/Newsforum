@@ -141,7 +141,7 @@ export function DiscoverClient({
   const refreshFromServer = useCallback(async () => {
     try {
       const [storiesRes, marketsRes] = await Promise.all([
-        fetch("/api/stories?limit=200", { cache: "no-store" }),
+        fetch("/api/stories?limit=350", { cache: "no-store" }),
         fetch("/api/markets", { cache: "no-store" }),
       ]);
       if (storiesRes.ok) {
@@ -325,6 +325,12 @@ export function DiscoverClient({
     return counts;
   }, [stories]);
 
+  const matchesSource = useCallback((s: StoryRecord, src: string) => {
+    if (src === "All") return true;
+    if (src === "Editorial") return !KNOWN_API_SOURCES.has(s.sourceName);
+    return s.sourceName === src;
+  }, []);
+
   const filteredStories = useMemo(() => {
     let base = stories;
     if (category === "My Topics") {
@@ -337,10 +343,8 @@ export function DiscoverClient({
       base = base.filter((s) => resolveStoryScienceDiscipline(s) === scienceDiscipline);
     }
 
-    if (sourceFilter === "Editorial") {
-      base = base.filter((s) => !KNOWN_API_SOURCES.has(s.sourceName));
-    } else if (sourceFilter !== "All") {
-      base = base.filter((s) => s.sourceName === sourceFilter);
+    if (sourceFilter !== "All") {
+      base = base.filter((s) => matchesSource(s, sourceFilter));
     }
 
     const q = search.trim().toLowerCase();
@@ -380,15 +384,57 @@ export function DiscoverClient({
       });
       return hotB - hotA || b.upvotes - a.upvotes;
     });
-  }, [stories, myTopicStories, category, scienceDiscipline, sourceFilter, search, sort]);
+  }, [
+    stories,
+    myTopicStories,
+    category,
+    scienceDiscipline,
+    sourceFilter,
+    search,
+    sort,
+    matchesSource,
+  ]);
 
   useEffect(() => {
     setVisibleCount(19);
   }, [category, scienceDiscipline, sourceFilter, search, sort]);
 
+  const countInCategory = useCallback(
+    (cat: FilterCategory, disc: ScienceFilter, src: string) => {
+      const pool = cat === "My Topics" ? myTopicStories : stories;
+      return pool.filter((s) => {
+        if (cat !== "All" && cat !== "My Topics" && s.category !== cat) return false;
+        if (cat === "Science" && disc !== "all" && resolveStoryScienceDiscipline(s) !== disc) {
+          return false;
+        }
+        return matchesSource(s, src);
+      }).length;
+    },
+    [stories, myTopicStories, matchesSource]
+  );
+
   const selectCategory = (nextCat: FilterCategory) => {
     setCategory(nextCat);
     if (nextCat !== "Science") {
+      setScienceDiscipline("all");
+    }
+    if (sourceFilter !== "All" && countInCategory(nextCat, "all", sourceFilter) === 0) {
+      setSourceFilter("All");
+    }
+  };
+
+  const selectDiscipline = (nextDisc: ScienceFilter) => {
+    setCategory("Science");
+    setScienceDiscipline(nextDisc);
+    if (sourceFilter !== "All" && countInCategory("Science", nextDisc, sourceFilter) === 0) {
+      setSourceFilter("All");
+    }
+  };
+
+  const selectSource = (nextSrc: string) => {
+    setSourceFilter(nextSrc);
+    if (nextSrc !== "All" && countInCategory(category, scienceDiscipline, nextSrc) === 0) {
+      setCategory("All");
       setScienceDiscipline("all");
     }
   };
@@ -404,10 +450,7 @@ export function DiscoverClient({
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          setCategory("Science");
-          setScienceDiscipline((prev) =>
-            category === "Science" && prev === disc ? "all" : disc
-          );
+          selectDiscipline(category === "Science" && scienceDiscipline === disc ? "all" : disc);
         }}
         title={`Filter Science: ${meta.label}`}
         className={cn(
@@ -582,7 +625,7 @@ export function DiscoverClient({
         activeSource={sourceFilter}
         lastSyncedAt={lastSyncedAt}
         excludeLeadId={lead?.id}
-        onSelectSource={(src) => setSourceFilter(src)}
+        onSelectSource={(src) => selectSource(src)}
       />
 
       {/* New Stories Banner */}
@@ -752,7 +795,7 @@ export function DiscoverClient({
           </span>
           <button
             type="button"
-            onClick={() => setScienceDiscipline("all")}
+            onClick={() => selectDiscipline("all")}
             className={cn(
               "px-2.5 py-1 rounded text-xs font-medium border transition-colors",
               scienceDiscipline === "all"
@@ -772,7 +815,7 @@ export function DiscoverClient({
               <button
                 key={disc.key}
                 type="button"
-                onClick={() => setScienceDiscipline(active ? "all" : disc.key)}
+                onClick={() => selectDiscipline(active ? "all" : disc.key)}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors",
                   active
@@ -811,9 +854,31 @@ export function DiscoverClient({
             <div className="rounded-lg border border-line bg-surface p-8 text-center space-y-3">
               <p className="font-serif text-xl text-ink">No matching threads in this view.</p>
               <p className="text-xs text-muted max-w-md mx-auto">
-                Reset the topic or source filter, or adjust your headline search query.
+                {sourceFilter !== "All"
+                  ? `No matches under source "${sourceFilter}"${search.trim() ? ` matching "${search.trim()}"` : ""}.`
+                  : search.trim()
+                  ? `No headlines matched "${search.trim()}" in this view.`
+                  : "Reset the topic or source filter, or adjust your headline search query."}
               </p>
-              <div className="flex justify-center gap-2 pt-1">
+              <div className="flex flex-wrap justify-center gap-2 pt-1">
+                {sourceFilter !== "All" && (
+                  <button
+                    type="button"
+                    onClick={() => setSourceFilter("All")}
+                    className="px-3.5 py-1.5 rounded-md bg-flame text-white text-xs font-semibold"
+                  >
+                    Clear {sourceFilter} filter
+                  </button>
+                )}
+                {search.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="px-3.5 py-1.5 rounded-md border border-line bg-surface-2 text-xs text-ink"
+                  >
+                    Clear search
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

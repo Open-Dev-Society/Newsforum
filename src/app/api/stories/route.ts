@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     const query = searchParams.get("q") ?? undefined;
     const rawLimit = Number(searchParams.get("limit"));
     const limit =
-      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 250) : 200;
+      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 400) : 350;
     const readerId = await resolveReadActorId();
 
     const items = await listStories({

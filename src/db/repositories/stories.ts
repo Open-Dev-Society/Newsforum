@@ -947,7 +947,7 @@ export async function recomputeAllHotScores(): Promise<void> {
             ) * 0.15
           + 1
         )
-        / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - published_at)) / 3600.0, 0) + 2, 1.65)
+        / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - published_at)) / 3600.0, 0) + 24, 1.5)
       )::numeric,
       4
     )::double precision

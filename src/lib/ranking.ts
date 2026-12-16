@@ -1,8 +1,10 @@
-export const HOT_GRAVITY = 1.65;
+export const HOT_GRAVITY = 1.5;
+export const HOT_BASE_AGE_HOURS = 24;
 
 /**
- * Computes a freshness-weighted hot score so rising stories naturally
- * overtake older high-vote stories without deleting historical threads.
+ * Computes a multi-day trending score so the genuinely highest-voted
+ * stories over the active 48-72h cycle lead the feed while week-old
+ * stories still gradually decay.
  */
 export function computeStoryHotScore(params: {
   upvotes: number;
@@ -21,5 +23,5 @@ export function computeStoryHotScore(params: {
     Math.min(Math.max(params.commentCount, 0), 50) * 1.5 +
     Math.min(Math.max(params.hnComments ?? 0, 0), 400) * 0.15;
   const base = Math.max(params.upvotes, 0) + discussionBonus + 1;
-  return Number((base / Math.pow(ageHours + 2, HOT_GRAVITY)).toFixed(4));
+  return Number((base / Math.pow(ageHours + HOT_BASE_AGE_HOURS, HOT_GRAVITY)).toFixed(4));
 }

@@ -1040,7 +1040,7 @@ export async function insertSyncedStory(params: {
       sourceName: params.sourceName,
       sourceUrl: params.sourceUrl,
       domain: params.domain,
-      authorLabel: params.author || "Kyber Desk",
+      authorLabel: params.author || "Dear Localhost Desk",
       readMinutes: params.readMinutes,
       coverVariant: params.coverVariant,
       isFeatured: false,

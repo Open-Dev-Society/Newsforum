@@ -2,5 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://alphadev.opendevsociety.org/sitemap.xml
+Sitemap: https://dearlocalhost.opendevsociety.org/sitemap.xml
 

@@ -385,7 +385,7 @@ export function transformSqliteToPgData(snapshot: SqliteSnapshot): TransformedPg
       sourceName: s.sourceName,
       sourceUrl: s.sourceUrl,
       domain: s.domain,
-      authorLabel: s.author || "Kyber Desk",
+      authorLabel: s.author || "Dear Localhost Desk",
       readMinutes: s.readMinutes || 2,
       coverVariant: s.coverVariant || "neural-orb",
       isFeatured: Boolean(s.isFeatured),

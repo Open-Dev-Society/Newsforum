@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       success: true,
-      message: "You're in! Daily Kyber dispatch drops are active.",
+      message: "Thanks for subscribing to The Friday Merge.",
       email,
     });
   } catch (err: unknown) {

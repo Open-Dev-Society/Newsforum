@@ -1,6 +1,6 @@
-# Kyber (`Newsforum`) — Community, Engagement & Reputation Architecture
+# Dear Localhost — Community, Engagement & Reputation Architecture
 
-**Status:** Phase 2 — Database Foundation & Authentication (SQLite active until Phase 6 verification & cutover approval)  
+**Scope** — Original community database design. See [the repository guide](../src/db/repositories/README.md) for the current storage adapters.
 **Primary Stack:** Next.js 14 (App Router) · TypeScript · Tailwind CSS · Supabase (PostgreSQL + Auth + RLS) · Drizzle ORM (`postgres-js`)
 
 ---

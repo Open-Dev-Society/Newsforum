@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS stories (
   source_name TEXT NOT NULL,
   source_url TEXT NOT NULL,
   domain TEXT NOT NULL,
-  author TEXT NOT NULL DEFAULT 'Open Forum Desk',
+  author TEXT NOT NULL DEFAULT 'Dear Localhost Desk',
   read_minutes INTEGER NOT NULL DEFAULT 2,
   cover_variant TEXT NOT NULL DEFAULT 'neural-orb',
   is_featured INTEGER NOT NULL DEFAULT 0,

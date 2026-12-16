@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Sign in",
   description:
-    "Sign up or sign in to Kyber with Google or email to vote, comment, bookmark threads, and earn reputation.",
+    "Sign up or sign in to Dear Localhost with Google or email to vote, comment, bookmark threads, and earn reputation.",
 };
 
 export default async function LoginPage({

@@ -130,7 +130,7 @@ export async function fetchQuantaStories(
   limit = 4
 ): Promise<NormalizedLiveStory[]> {
   const res = await fetchFn("https://api.quantamagazine.org/feed/", {
-    headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "KyberNews/1.0" },
+    headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "DearLocalhost/1.0" },
     signal: AbortSignal.timeout(6500),
     cache: "no-store",
   });
@@ -213,7 +213,7 @@ export async function fetchPhysOrgStories(
   const settled = await Promise.allSettled(
     feeds.map(async (f) => {
       const res = await fetchFn(f.url, {
-        headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "KyberNews/1.0" },
+        headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "DearLocalhost/1.0" },
         signal: AbortSignal.timeout(6500),
         cache: "no-store",
       });
@@ -316,7 +316,7 @@ export async function fetchArxivScienceStories(
       const res = await fetchFn(
         `https://export.arxiv.org/api/query?search_query=${f.query}&sortBy=submittedDate&sortOrder=descending&max_results=2`,
         {
-          headers: { Accept: "application/atom+xml, application/xml", "User-Agent": "KyberNews/1.0" },
+          headers: { Accept: "application/atom+xml, application/xml", "User-Agent": "DearLocalhost/1.0" },
           signal: AbortSignal.timeout(7000),
           cache: "no-store",
         }
@@ -444,7 +444,7 @@ export async function fetchOpenAlexScienceStories(
       const res = await fetchFn(url, {
         headers: {
           Accept: "application/json",
-          "User-Agent": "KyberNews/1.0 (mailto:opendevsociety@gmail.com)",
+          "User-Agent": "DearLocalhost/1.0 (mailto:opendevsociety@gmail.com)",
         },
         signal: AbortSignal.timeout(7000),
         cache: "no-store",
@@ -550,7 +550,7 @@ export async function fetchNatureScienceStories(
   limit = 5
 ): Promise<NormalizedLiveStory[]> {
   const res = await fetchFn("https://www.nature.com/nature.rss", {
-    headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "KyberNews/1.0" },
+    headers: { Accept: "application/rss+xml, application/xml", "User-Agent": "DearLocalhost/1.0" },
     signal: AbortSignal.timeout(6500),
     cache: "no-store",
   });

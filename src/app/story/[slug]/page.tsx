@@ -97,7 +97,8 @@ export default async function StoryPage({ params }: { params: { slug: string } }
     story.sourceName === "Frontier Lab" ||
     story.sourceName === "Product Radar" ||
     story.sourceName === "Fintech Wire" ||
-    story.sourceName === "Kyber";
+    story.sourceName === "Kyber" ||
+    story.sourceName === "Dear Localhost";
 
   const topicsList = enriched.topics?.length
     ? enriched.topics

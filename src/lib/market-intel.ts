@@ -99,7 +99,7 @@ async function fetchCryptoMarketsUniverse(): Promise<MarketAssetItem[]> {
     const res = await fetch(
       "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=20&page=1&sparkline=true&price_change_percentage=1h,24h,7d",
       {
-        headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+        headers: { Accept: "application/json", "User-Agent": "DearLocalhost/1.0" },
         signal: AbortSignal.timeout(6000),
         cache: "no-store",
       }
@@ -176,7 +176,7 @@ async function fetchCryptoMarketsUniverse(): Promise<MarketAssetItem[]> {
   // CoinPaprika full-metrics fallback (zero API key, full mcap/1h/24h/7d/volume)
   try {
     const res = await fetch("https://api.coinpaprika.com/v1/tickers?limit=20", {
-      headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "DearLocalhost/1.0" },
       signal: AbortSignal.timeout(5000),
       cache: "no-store",
     });
@@ -309,7 +309,7 @@ async function fetchNasdaqMarketCap(symbol: string): Promise<number | null> {
       {
         headers: {
           Accept: "application/json",
-          "User-Agent": "Mozilla/5.0 (compatible; KyberNews/1.0)",
+          "User-Agent": "Mozilla/5.0 (compatible; DearLocalhost/1.0)",
         },
         signal: AbortSignal.timeout(5000),
         cache: "no-store",
@@ -337,7 +337,7 @@ async function fetchEquityUniverse(): Promise<MarketAssetItem[]> {
           fetch(
             `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1h&range=1mo`,
             {
-              headers: { "User-Agent": "KyberNews/1.0" },
+              headers: { "User-Agent": "DearLocalhost/1.0" },
               signal: AbortSignal.timeout(5000),
               cache: "no-store",
             }
@@ -640,7 +640,7 @@ export async function fetchAssetReport(params: {
       const res = await fetch(
         `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(cgId)}/market_chart?vs_currency=usd&days=${daysMap[range]}`,
         {
-          headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+          headers: { Accept: "application/json", "User-Agent": "DearLocalhost/1.0" },
           signal: AbortSignal.timeout(6000),
           cache: "no-store",
         }
@@ -676,7 +676,7 @@ export async function fetchAssetReport(params: {
       const res = await fetch(
         `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${yp.interval}&range=${yp.range}`,
         {
-          headers: { "User-Agent": "KyberNews/1.0" },
+          headers: { "User-Agent": "DearLocalhost/1.0" },
           signal: AbortSignal.timeout(6000),
           cache: "no-store",
         }

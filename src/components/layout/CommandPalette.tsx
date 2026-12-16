@@ -74,7 +74,7 @@ export function CommandPalette({
       className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Search Kyber Threads"
+      aria-label="Search Dear Localhost Threads"
       onClick={onClose}
     >
       <div

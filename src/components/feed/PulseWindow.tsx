@@ -67,7 +67,7 @@ export function PulseWindow({
 
   return (
     <section
-      aria-label="Kyber Masthead"
+      aria-label="Dear Localhost Masthead"
       className="pt-1 pb-4 border-b border-line"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">

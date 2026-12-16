@@ -25,7 +25,7 @@ export default async function ForumPage() {
       <header className="border-b border-line pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div className="space-y-1">
           <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-flame">
-            Kyber · Debate Directory
+            Dear Localhost · Debate Directory
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-medium text-ink">
             Active Discussions &amp; Polls

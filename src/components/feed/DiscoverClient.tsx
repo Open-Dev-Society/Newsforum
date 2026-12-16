@@ -584,11 +584,11 @@ export function DiscoverClient({
       const res = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), frequency: "daily" }),
+        body: JSON.stringify({ email: email.trim(), frequency: "weekly" }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not subscribe.");
-      setSubscribeMsg(data.message || "Subscribed to Daily Dispatch.");
+      setSubscribeMsg(data.message || "Subscribed to The Friday Merge.");
       setEmail("");
     } catch (err: unknown) {
       setSubscribeMsg(err instanceof Error ? err.message : "Subscription failed.");
@@ -1538,14 +1538,14 @@ export function DiscoverClient({
             </div>
           </section>
 
-          {/* Compact Daily Dispatch Subscribe */}
+          {/* Compact The Friday Merge Subscribe */}
           <section className="rounded-lg border border-line bg-surface-2 p-4 space-y-2.5">
             <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink">
               <Mail className="w-3.5 h-3.5 text-flame" />
-              <span>Daily Forum Digest</span>
+              <span>The Friday Merge</span>
             </div>
             <p className="text-xs text-muted leading-relaxed">
-              Top ranked threads and active debates delivered once each morning.
+              One email every Friday on AI, software and open source.
             </p>
             <form onSubmit={handleSubscribe} className="flex gap-2">
               <input

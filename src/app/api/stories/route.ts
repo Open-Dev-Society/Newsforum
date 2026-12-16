@@ -73,7 +73,7 @@ export async function POST(request: Request) {
 
     const title = String(body.title ?? "").trim().slice(0, 180);
     const summary = String(body.summary ?? "").trim().slice(0, 1000);
-    const sourceUrl = String(body.sourceUrl ?? "https://kyber.forum").trim().slice(0, 500);
+    const sourceUrl = String(body.sourceUrl ?? "https://dearlocalhost.opendevsociety.org").trim().slice(0, 500);
     const fallbackAuthor =
       actor.profile?.displayName || actor.profile?.username || "Community Member";
     const author = (String(body.author ?? "").trim() || fallbackAuthor).slice(0, 50);
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       : "Tech";
     const whyItMatters = (
       String(body.whyItMatters ?? "").trim() ||
-      "Flagged directly by a Kyber practitioner for signal validation."
+      "Shared by a member of the Dear Localhost community."
     ).slice(0, 300);
     const bullCase = (
       String(body.bullCase ?? "").trim() ||
@@ -132,7 +132,7 @@ export async function POST(request: Request) {
       crispyTake: bullets,
       sourceName: body.sourceName
         ? String(body.sourceName).trim().slice(0, 40)
-        : "Kyber",
+        : "Dear Localhost",
     });
 
     const response = NextResponse.json({ story: created }, { status: 201 });

@@ -1,15 +1,15 @@
 import type { CommentStance, CoverVariant, ScienceDiscipline, StoryCategory } from "@/types";
 
 export const SITE_CONFIG = {
-  name: "Kyber",
-  shortMark: "KB",
+  name: "Dear Localhost",
+  shortMark: "DL",
   tagline: "Real-time tech & science dispatches, research papers, and builder debate.",
   description:
-    "Kyber syncs Hacker News, GitHub Trending, Lobsters, Hugging Face Papers, Quanta Magazine, Phys.org, arXiv, OpenAlex, Nature, Spaceflight News, DEV, CoinGecko, and equity tickers continuously.",
+    "Follow technology and science news, read the original sources, and join the discussion with other developers.",
   footerHeadline: "Signal over noise.",
   footerDescription:
-    "Kyber is an open-source tech & science newsroom and community forum under Open Dev Society—syncing Hacker News, GitHub, Lobsters, HF Papers, Quanta, Phys.org, arXiv, OpenAlex, Nature, Spaceflight, DEV, and live markets into citation-first threads.",
-  repoUrl: "https://github.com/Open-Dev-Society/Newsforum",
+    "Dear Localhost is Open Dev Society’s publication for developers. Read The Friday Merge each week and follow stories as they happen in the live feed.",
+  repoUrl: "https://github.com/Open-Dev-Society/dear-localhost",
   url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
 };
 
@@ -32,7 +32,7 @@ export const ORGANIZATION_CONFIG = {
   contributeUrl: "https://opendevsociety.org/contribute",
   discordUrl: "https://discord.gg/9xywA3pj",
   codeOfConductUrl: "https://opendevsociety.org/contribute#values",
-  repoUrl: "https://github.com/Open-Dev-Society/Newsforum",
+  repoUrl: "https://github.com/Open-Dev-Society/dear-localhost",
   email: "opendevsociety@gmail.com",
   pages: [
     { label: "Projects", note: "the work", href: "https://opendevsociety.org/projects" },

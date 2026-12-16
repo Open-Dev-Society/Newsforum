@@ -555,7 +555,7 @@ export function AssetReportModal({
         {matchedStories.length > 0 && (
           <section className="space-y-2.5">
             <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-ink">
-              Related Kyber Discussions
+              Related Dear Localhost Discussions
             </h3>
             <div className="rounded-lg border border-line bg-canvas divide-y divide-line overflow-hidden">
               {matchedStories.map((s) => (

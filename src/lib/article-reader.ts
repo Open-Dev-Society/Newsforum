@@ -200,7 +200,7 @@ async function enrichGitHubRepo(url: string): Promise<EnrichedArticle | null> {
 
   const headers = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "KyberNews/1.0",
+    "User-Agent": "DearLocalhost/1.0",
   };
 
   const [repoRes, readmeRes] = await Promise.all([
@@ -212,7 +212,7 @@ async function enrichGitHubRepo(url: string): Promise<EnrichedArticle | null> {
     fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, {
       headers: {
         Accept: "application/vnd.github.raw+json",
-        "User-Agent": "KyberNews/1.0",
+        "User-Agent": "DearLocalhost/1.0",
       },
       signal: AbortSignal.timeout(2600),
       cache: "no-store",
@@ -268,7 +268,7 @@ async function enrichHuggingFacePaper(paperId: string): Promise<EnrichedArticle 
   const res = await fetch(
     `https://huggingface.co/api/papers/${encodeURIComponent(paperId)}`,
     {
-      headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "DearLocalhost/1.0" },
       signal: AbortSignal.timeout(2600),
       cache: "no-store",
     }
@@ -353,7 +353,7 @@ export async function enrichStoryForReader(
         const res = await fetch(story.sourceUrl, {
           headers: {
             Accept: "text/html,application/xhtml+xml",
-            "User-Agent": "KyberNews/1.0",
+            "User-Agent": "DearLocalhost/1.0",
           },
           signal: AbortSignal.timeout(2600),
           cache: "no-store",

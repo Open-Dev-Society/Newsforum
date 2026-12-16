@@ -10,7 +10,7 @@ export async function GET() {
     const info = await getLastSyncMetadata();
     return NextResponse.json({
       ok: true,
-      service: "kyber",
+      service: "dear-localhost",
       database: isPostgresConfigured() ? "supabase-postgres" : "sqlite-fallback",
       ...info,
     });

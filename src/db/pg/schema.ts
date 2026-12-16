@@ -64,7 +64,7 @@ export const posts = pgTable(
     sourceName: text("source_name").notNull(),
     sourceUrl: text("source_url").notNull().unique(),
     domain: text("domain").notNull(),
-    authorLabel: text("author_label").notNull().default("Kyber Desk"),
+    authorLabel: text("author_label").notNull().default("Dear Localhost Desk"),
     readMinutes: integer("read_minutes").notNull().default(2),
     coverVariant: text("cover_variant").notNull().default("neural-orb"),
     isFeatured: boolean("is_featured").notNull().default(false),

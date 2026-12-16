@@ -288,7 +288,7 @@ async function fetchArticleOgImage(
     const res = await fetchFn(url, {
       headers: {
         Accept: "text/html,application/xhtml+xml",
-        "User-Agent": "KyberNews/1.0",
+        "User-Agent": "DearLocalhost/1.0",
       },
       signal: AbortSignal.timeout(2200),
       cache: "no-store",
@@ -424,7 +424,7 @@ export async function fetchLobstersStories(
   const res = await fetchFn("https://lobste.rs/hottest.json", {
     headers: {
       Accept: "application/json",
-      "User-Agent": "KyberNews/1.0",
+      "User-Agent": "DearLocalhost/1.0",
     },
     signal: AbortSignal.timeout(5000),
     cache: "no-store",
@@ -483,7 +483,7 @@ export async function fetchHuggingFacePapers(
   const res = await fetchFn(
     `https://huggingface.co/api/daily_papers?limit=${Math.min(limit, 12)}`,
     {
-      headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "DearLocalhost/1.0" },
       signal: AbortSignal.timeout(5500),
       cache: "no-store",
     }
@@ -568,7 +568,7 @@ export async function fetchSpaceflightNews(
   const res = await fetchFn(
     `https://api.spaceflightnewsapi.net/v4/articles/?limit=${Math.min(limit, 10)}`,
     {
-      headers: { Accept: "application/json", "User-Agent": "KyberNews/1.0" },
+      headers: { Accept: "application/json", "User-Agent": "DearLocalhost/1.0" },
       signal: AbortSignal.timeout(5500),
       cache: "no-store",
     }
@@ -631,7 +631,7 @@ async function syncYahooEquities(
         const res = await fetchFn(
           `https://query1.finance.yahoo.com/v8/finance/chart/${yahooSymbol}?interval=1d&range=5d`,
           {
-            headers: { "User-Agent": "KyberNews/1.0" },
+            headers: { "User-Agent": "DearLocalhost/1.0" },
             signal: AbortSignal.timeout(5000),
             cache: "no-store",
           }

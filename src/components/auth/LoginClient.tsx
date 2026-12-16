@@ -151,10 +151,10 @@ export function LoginClient({
     <div className="rounded-xl border border-line bg-surface p-6 sm:p-7 shadow-card space-y-6">
       <div className="space-y-1.5">
         <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-flame">
-          Kyber Community
+          Dear Localhost Community
         </div>
         <h1 className="font-serif text-3xl text-ink">
-          {mode === "signup" ? "Create your Kyber account" : "Sign in to Kyber"}
+          {mode === "signup" ? "Create your Dear Localhost account" : "Sign in to Dear Localhost"}
         </h1>
         <p className="text-xs text-muted leading-relaxed">
           Reading remains open to everyone. Sign up with Google or email to vote, comment,

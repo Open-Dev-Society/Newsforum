@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { SITE_CONFIG } from "@/lib/constants";
 import { usePathname, useRouter } from "next/navigation";
 import { cn, formatPrice } from "@/lib/utils";
 import type { MarketSnapshot } from "@/types";
@@ -117,6 +118,39 @@ export function Navbar() {
     }
   };
 
+  const feedTools = (
+    <>
+      <button
+        type="button"
+        onClick={() => setSearchOpen(true)}
+        aria-label="Search threads"
+        className="inline-flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors"
+      >
+        <Search className="w-3.5 h-3.5" />
+        <span className="hidden lg:inline">Search</span>
+        <kbd className="hidden lg:inline font-mono text-[10px] px-1 py-0.5 rounded bg-surface border border-line text-subtle">
+          ⌘K
+        </kbd>
+      </button>
+
+      <button
+        type="button"
+        onClick={runLiveSync}
+        disabled={syncing}
+        title="Sync live feeds and market quotes"
+        aria-label="Sync live feeds"
+        className="inline-flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors disabled:opacity-60"
+      >
+        <RefreshCw
+          className={cn("w-3.5 h-3.5 text-flame", syncing && "animate-spin")}
+        />
+        <span className="hidden lg:inline">
+          {syncing ? "Syncing" : syncNote || "Sync"}
+        </span>
+      </button>
+    </>
+  );
+
   return (
     <>
       {/* Obsidian Live Market & Edition Strip */}
@@ -184,24 +218,16 @@ export function Navbar() {
       {/* Main Warm Alabaster Editorial Navbar */}
       <header className="sticky top-0 z-40 bg-canvas/[0.97] backdrop-blur-md border-b border-line">
         <div className="max-w-[1280px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
-          {/* Left: Kyber Crystal Emblem + Plain Airy Links */}
+          {/* Left: Publication name and navigation */}
           <div className="flex items-center gap-7 min-w-0">
             <Link href="/" className="flex items-center gap-2 shrink-0 group">
-              <span className="w-6 h-6 rounded-md bg-ink flex items-center justify-center">
-                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" aria-hidden="true">
-                  <polygon
-                    points="12,2.5 17.5,8 16,18.5 12,21.8 8,18.5 6.5,8"
-                    className="fill-canvas"
-                  />
-                  <polygon points="12,6.2 14.8,10.2 12,18.5 9.2,10.2" fill="#D94E28" />
-                </svg>
-              </span>
-              <span className="font-display font-bold text-base tracking-tight text-ink">
-                Kyber
+              <img src="/icon.svg" alt="" width="28" height="24" className="shrink-0" />
+              <span className="font-display font-bold text-sm sm:text-base tracking-tight text-ink">
+                {SITE_CONFIG.name}
               </span>
             </Link>
 
-            <nav aria-label="Primary" className="hidden md:flex items-center gap-5">
+            <nav aria-label="Primary" className="hidden lg:flex items-center gap-5">
               {NAV_ITEMS.map((item) => {
                 const active =
                   item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
@@ -227,35 +253,8 @@ export function Navbar() {
           </div>
 
           {/* Right: Text Utilities + Solid Black Pill CTA */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search threads"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden lg:inline font-mono text-[10px] px-1 py-0.5 rounded bg-surface border border-line text-subtle">
-                ⌘K
-              </kbd>
-            </button>
-
-            <button
-              type="button"
-              onClick={runLiveSync}
-              disabled={syncing}
-              title="Sync live feeds and market quotes"
-              aria-label="Sync live feeds"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink transition-colors disabled:opacity-60"
-            >
-              <RefreshCw
-                className={cn("w-3.5 h-3.5 text-flame", syncing && "animate-spin")}
-              />
-              <span className="hidden sm:inline">
-                {syncing ? "Syncing" : syncNote || "Sync"}
-              </span>
-            </button>
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+            <div className="hidden sm:flex items-center">{feedTools}</div>
 
             <button
               type="button"
@@ -324,7 +323,7 @@ export function Navbar() {
         {/* Mobile Sub-Navigation */}
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden border-t border-line px-3 py-1.5 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"
+          className="lg:hidden border-t border-line px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"
         >
           {NAV_ITEMS.map((item) => {
             const active =
@@ -334,7 +333,7 @@ export function Navbar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors",
+                  "px-1 min-[380px]:px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors",
                   active
                     ? "bg-ink text-canvas font-semibold"
                     : "text-muted hover:text-ink"
@@ -344,6 +343,7 @@ export function Navbar() {
               </Link>
             );
           })}
+          <div className="flex items-center sm:hidden">{feedTools}</div>
         </nav>
       </header>
 

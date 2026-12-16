@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ORGANIZATION_CONFIG, SITE_CONFIG, type OrgHandle } from "@/lib/constants";
 import { ArrowRight, ArrowUpRight, Globe, Mail } from "lucide-react";
 
-const KYBER_FOOTER_LINKS = [
+const PUBLICATION_LINKS = [
   { label: "Front Page", note: "live feed", href: "/" },
   { label: "Debates", note: "threads & polls", href: "/forum" },
   { label: "Markets", note: "crypto & equities", href: "/markets" },
@@ -48,20 +48,12 @@ export function Footer() {
   return (
     <footer className="border-t border-line bg-surface mt-14 overflow-hidden">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-8">
-        {/* Top Split Hero CTA: Kyber Identity + ODS Lineage */}
+        {/* Top Split Hero CTA: Dear Localhost Identity + ODS Lineage */}
         <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-7 space-y-4">
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-subtle">
               <span className="inline-flex items-center gap-1.5 text-ink font-semibold">
-                <span className="w-5 h-5 rounded bg-ink flex items-center justify-center">
-                  <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" aria-hidden="true">
-                    <polygon
-                      points="12,2.5 17.5,8 16,18.5 12,21.8 8,18.5 6.5,8"
-                      className="fill-canvas"
-                    />
-                    <polygon points="12,6.2 14.8,10.2 12,18.5 9.2,10.2" fill="#D94E28" />
-                  </svg>
-                </span>
+                <img src="/icon.svg" alt="" width="28" height="24" className="shrink-0" />
                 <span>{SITE_CONFIG.name}</span>
               </span>
               <span className="text-line-strong" aria-hidden="true">
@@ -92,7 +84,7 @@ export function Footer() {
               rel="noopener noreferrer"
               className="ods-cta-primary inline-flex items-center justify-center gap-2 rounded-md bg-flame text-white font-mono text-xs sm:text-[13px] font-medium px-5 py-3.5 transition-transform active:translate-y-px"
             >
-              <span>Contribute to Kyber</span>
+              <span>Contribute to Dear Localhost</span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </a>
             <a
@@ -107,15 +99,15 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Middle 3-Column Editorial Directory: Kyber | Open Dev Society | Find Us */}
+        {/* Middle 3-Column Editorial Directory: Dear Localhost | Open Dev Society | Find Us */}
         <div className="mt-12 sm:mt-16 grid gap-10 md:grid-cols-12 md:gap-8">
-          {/* Column 1: Kyber Sections */}
-          <nav aria-label="Kyber sections" className="md:col-span-4">
+          {/* Column 1: Dear Localhost Sections */}
+          <nav aria-label="Dear Localhost sections" className="md:col-span-4">
             <span className="block font-mono text-[11px] tracking-[0.1em] uppercase text-subtle mb-3">
               {SITE_CONFIG.name}
             </span>
             <ul>
-              {KYBER_FOOTER_LINKS.map((link) => (
+              {PUBLICATION_LINKS.map((link) => (
                 <li
                   key={link.href}
                   className="border-t border-line py-2.5 last:border-b"
@@ -228,12 +220,12 @@ export function Footer() {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-muted hover:text-flame transition-colors"
           >
-            <span>Kyber is open source</span>
+            <span>Dear Localhost is open source</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
           </a>
         </div>
 
-        {/* Full-Width Halftone Wordmark: Kyber · Open Dev Society */}
+        {/* Full-Width Halftone Wordmark: Dear Localhost · Open Dev Society */}
         <div aria-hidden="true" className="ods-wordmark-wrap mt-8 sm:mt-12">
           <span className="ods-wordmark-layer ods-wordmark-bottom">
             {SITE_CONFIG.name} · {ORGANIZATION_CONFIG.name}

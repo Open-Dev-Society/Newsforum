@@ -15,7 +15,7 @@ export const stories = sqliteTable("stories", {
   sourceName: text("source_name").notNull(),
   sourceUrl: text("source_url").notNull(),
   domain: text("domain").notNull(),
-  author: text("author").notNull().default("Open Forum Desk"),
+  author: text("author").notNull().default("Dear Localhost Desk"),
   readMinutes: integer("read_minutes").notNull().default(2),
   coverVariant: text("cover_variant").notNull().default("neural-orb"),
   isFeatured: integer("is_featured", { mode: "boolean" }).notNull().default(false),

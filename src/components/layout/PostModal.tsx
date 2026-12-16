@@ -83,7 +83,7 @@ export function PostModal({
         className="w-full max-w-xl rounded-lg border border-line-strong bg-surface shadow-sheet overflow-hidden"
       >
         <div className="px-5 py-3.5 border-b border-line bg-surface-2 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-ink">Submit Story or Ask Kyber</h2>
+          <h2 className="text-sm font-bold text-ink">Submit Story or Ask Dear Localhost</h2>
           <button
             type="button"
             onClick={onClose}
@@ -103,7 +103,7 @@ export function PostModal({
               type="text"
               required
               minLength={8}
-              placeholder="Clear, factual headline or Show Kyber / Ask Kyber..."
+              placeholder="Clear, factual headline or Show Dear Localhost / Ask Dear Localhost..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-3 py-2 rounded-md bg-canvas border border-line text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-ink"

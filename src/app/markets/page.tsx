@@ -32,7 +32,7 @@ export default async function MarketsPage() {
       <header className="border-b border-line pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div className="space-y-1">
           <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-flame">
-            Kyber · Market Terminal
+            Dear Localhost · Market Terminal
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-medium text-ink">
             Crypto Markets, Equities &amp; Reports

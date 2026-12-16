@@ -10,13 +10,13 @@ export default function NotFound() {
         Story not found
       </h1>
       <p className="text-sm text-muted">
-        This Kyber thread or route doesn&apos;t exist anymore.
+        This Dear Localhost thread or route doesn&apos;t exist anymore.
       </p>
       <Link
         href="/"
         className="inline-flex px-5 py-2.5 rounded-full bg-ink text-surface text-xs font-semibold"
       >
-        Back to Kyber
+        Back to Dear Localhost
       </Link>
     </div>
   );

@@ -1,4 +1,4 @@
-# Kyber Database Organization & Security Model
+# Dear Localhost Database Organization & Security Model
 
 All application reads and writes route through `src/db/repositories/`, which automatically switches backends based on environment configuration:
 

@@ -282,7 +282,7 @@ export function mapPgPostToStoryRecord(
     sourceName: row.sourceName,
     sourceUrl: row.sourceUrl,
     domain: row.domain,
-    author: row.authorLabel || "Kyber Desk",
+    author: row.authorLabel || "Dear Localhost Desk",
     readMinutes: row.readMinutes,
     coverVariant: (row.coverVariant as CoverVariant) || "neural-orb",
     isFeatured: Boolean(row.isFeatured),

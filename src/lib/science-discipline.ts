@@ -1,7 +1,7 @@
 import type { ScienceDiscipline, StoryRecord } from "@/types";
 
 /**
- * Classifies science headlines/abstracts into one of Kyber's 4 core disciplines.
+ * Classifies science headlines/abstracts into one of Dear Localhost's 4 core disciplines.
  */
 export function inferScienceDiscipline(
   text: string,

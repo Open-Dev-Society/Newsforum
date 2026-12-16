@@ -493,7 +493,7 @@ export function seedIfEmpty(db: OpenForumDb): void {
       source: "seed",
       insertedCount: seedStories.length,
       status: "ok",
-      message: "Initial Open Forum intelligence feed ready.",
+      message: "Dear Localhost feed ready.",
       createdAt: ago(5),
     })
     .run();

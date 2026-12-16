@@ -18,7 +18,7 @@ export default async function HomePage() {
   const readerId = await resolveReadActorId();
   const [stories, markets, polls, watchlist, highlights, commentPreviews, syncInfo] =
     await Promise.all([
-      listStories({ sort: "trending", limit: 80, readerId }),
+      listStories({ sort: "trending", limit: 200, readerId }),
       listMarketSnapshots(),
       listPolls(readerId),
       getWatchlistForUser(readerId),

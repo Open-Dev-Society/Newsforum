@@ -6,6 +6,8 @@ export type StoryCategory =
   | "Dev"
   | "Science";
 
+export type ScienceDiscipline = "physics" | "chemistry" | "math" | "biology";
+
 export type CoverVariant =
   | "neural-orb"
   | "market-pulse"
@@ -32,6 +34,8 @@ export interface RepoStats {
   hfUpvotes?: number;
   hfComments?: number;
   paperId?: string;
+  scienceDiscipline?: ScienceDiscipline;
+  citedByCount?: number;
   imageUrl?: string;
 }
 
@@ -41,6 +45,20 @@ export interface SyncSourceStatus {
   count: number;
   status: "ok" | "fallback";
   message: string;
+}
+
+export interface NormalizedLiveStory {
+  title: string;
+  summary: string;
+  sourceName: string;
+  sourceUrl: string;
+  author: string;
+  category: StoryCategory;
+  upvotes: number;
+  repoStats: RepoStats;
+  publishedAt: string;
+  bullets?: string[];
+  bodyText?: string;
 }
 
 export interface StoryRecord {

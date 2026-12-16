@@ -1,14 +1,24 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CATEGORIES, CATEGORY_STYLE, LIVE_SOURCES, STANCE_META } from "@/lib/constants";
+import {
+  CATEGORIES,
+  CATEGORY_STYLE,
+  LIVE_SOURCES,
+  SCIENCE_DISCIPLINES,
+  SCIENCE_DISCIPLINE_META,
+  STANCE_META,
+} from "@/lib/constants";
+import { computeStoryHotScore } from "@/lib/ranking";
+import { resolveStoryScienceDiscipline } from "@/lib/science-discipline";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { cacheStoriesInBrowser } from "@/lib/story-cache";
 import type {
   CommentStance,
   MarketSnapshot,
   PollRecord,
+  ScienceDiscipline,
   StoryCategory,
   StoryRecord,
   WatchlistConfig,
@@ -36,7 +46,8 @@ import {
 } from "lucide-react";
 
 type FilterCategory = "All" | "My Topics" | StoryCategory;
-type SortMode = "trending" | "latest" | "discussed";
+type ScienceFilter = "all" | ScienceDiscipline;
+type SortMode = "trending" | "latest" | "discussed" | "top";
 type ViewMode = "editorial" | "compact";
 
 export interface HighlightItem {
@@ -79,6 +90,9 @@ function renderSourceStat(story: StoryRecord): string | null {
   if (story.repoStats?.paperId) {
     return `${story.repoStats.hfUpvotes ? `▲ ${story.repoStats.hfUpvotes} · ` : ""}arXiv:${story.repoStats.paperId}`;
   }
+  if (typeof story.repoStats?.citedByCount === "number" && story.repoStats.citedByCount > 0) {
+    return `${story.repoStats.citedByCount.toLocaleString()} citations`;
+  }
   if (story.repoStats?.devReactions) {
     return `${story.repoStats.devReactions} DEV reactions`;
   }
@@ -106,6 +120,7 @@ export function DiscoverClient({
   const [, setMarkets] = useState<MarketSnapshot[]>(initialMarkets);
   const [watchlist, setWatchlist] = useState<WatchlistConfig>(initialWatchlist);
   const [category, setCategory] = useState<FilterCategory>("All");
+  const [scienceDiscipline, setScienceDiscipline] = useState<ScienceFilter>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("All");
   const [sort, setSort] = useState<SortMode>("trending");
   const [viewMode, setViewMode] = useState<ViewMode>("editorial");
@@ -126,7 +141,7 @@ export function DiscoverClient({
   const refreshFromServer = useCallback(async () => {
     try {
       const [storiesRes, marketsRes] = await Promise.all([
-        fetch("/api/stories?limit=80", { cache: "no-store" }),
+        fetch("/api/stories?limit=200", { cache: "no-store" }),
         fetch("/api/markets", { cache: "no-store" }),
       ]);
       if (storiesRes.ok) {
@@ -169,7 +184,16 @@ export function DiscoverClient({
     cacheStoriesInBrowser(stories);
   }, [stories]);
 
-  // Quiet background sync check when stale (> 2 min) while tab is visible
+  // Quiet real-time sync check every 45s while tab is visible (and on tab focus)
+  const modalOpenRef = useRef(false);
+  const storiesRef = useRef(stories);
+  useEffect(() => {
+    modalOpenRef.current = Boolean(activeStory || radarOpen);
+  }, [activeStory, radarOpen]);
+  useEffect(() => {
+    storiesRef.current = stories;
+  }, [stories]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -185,32 +209,81 @@ export function DiscoverClient({
         if (Array.isArray(data.markets)) setMarkets(data.markets);
 
         if (Array.isArray(data.stories)) {
-          setStories((current) => {
-            const currentIds = new Set(current.map((s) => s.id));
-            const newItems = (data.stories as StoryRecord[]).filter(
-              (s) => !currentIds.has(s.id)
+          const incomingList = data.stories as StoryRecord[];
+          const incomingById = new Map(incomingList.map((s) => [s.id, s]));
+          const current = storiesRef.current;
+          const currentIds = new Set(current.map((s) => s.id));
+          const newItems = incomingList.filter((s) => !currentIds.has(s.id));
+          const hasScoreOrMetaUpdate = current.some((old) => {
+            const fresh = incomingById.get(old.id);
+            return (
+              fresh &&
+              (fresh.upvotes !== old.upvotes ||
+                fresh.commentCount !== old.commentCount ||
+                fresh.summary !== old.summary ||
+                fresh.imageUrl !== old.imageUrl ||
+                fresh.repoStats?.hnScore !== old.repoStats?.hnScore ||
+                fresh.repoStats?.hnComments !== old.repoStats?.hnComments)
             );
-            if (newItems.length === 0) return current;
-            if (isInitial && current.length <= 12) {
-              return data.stories;
-            }
-            setPendingStories(data.stories);
-            setPendingNewCount(newItems.length);
-            return current;
           });
+
+          if (newItems.length === 0 && !hasScoreOrMetaUpdate) return;
+
+          // Auto-apply live updates when at the top of the feed (or tiny initial list)
+          if (
+            !modalOpenRef.current &&
+            ((typeof window !== "undefined" && window.scrollY < 240) ||
+              (isInitial && current.length <= 12))
+          ) {
+            setStories(incomingList);
+            setPendingStories(null);
+            setPendingNewCount(0);
+            return;
+          }
+
+          // Otherwise update existing items' live vote/comment counts in place & notify about new stories
+          if (hasScoreOrMetaUpdate) {
+            setStories((prev) =>
+              prev.map((old) => {
+                const fresh = incomingById.get(old.id);
+                if (!fresh) return old;
+                return {
+                  ...old,
+                  upvotes: fresh.upvotes,
+                  commentCount: fresh.commentCount,
+                  summary: fresh.summary,
+                  repoStats: fresh.repoStats,
+                  imageUrl: fresh.imageUrl,
+                };
+              })
+            );
+          }
+
+          if (newItems.length > 0) {
+            setPendingStories(incomingList);
+            setPendingNewCount(newItems.length);
+          }
         }
       } catch {
         // Ignore transient offline errors during background sync.
       }
     };
 
-    const initialTimer = setTimeout(() => checkLiveUpdates(true), 1200);
-    const interval = setInterval(() => checkLiveUpdates(false), 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        checkLiveUpdates(false);
+      }
+    };
+
+    const initialTimer = setTimeout(() => checkLiveUpdates(true), 600);
+    const interval = setInterval(() => checkLiveUpdates(false), 45_000);
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelled = true;
       clearTimeout(initialTimer);
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
@@ -235,12 +308,33 @@ export function DiscoverClient({
     [stories, matchesWatchlist]
   );
 
+  const scienceDisciplineCounts = useMemo(() => {
+    const counts: Record<ScienceDiscipline, number> & { total: number } = {
+      total: 0,
+      physics: 0,
+      chemistry: 0,
+      math: 0,
+      biology: 0,
+    };
+    for (const s of stories) {
+      if (s.category !== "Science") continue;
+      counts.total += 1;
+      const disc = resolveStoryScienceDiscipline(s);
+      if (disc) counts[disc] += 1;
+    }
+    return counts;
+  }, [stories]);
+
   const filteredStories = useMemo(() => {
     let base = stories;
     if (category === "My Topics") {
       base = myTopicStories;
     } else if (category !== "All") {
       base = base.filter((s) => s.category === category);
+    }
+
+    if (category === "Science" && scienceDiscipline !== "all") {
+      base = base.filter((s) => resolveStoryScienceDiscipline(s) === scienceDiscipline);
     }
 
     if (sourceFilter === "Editorial") {
@@ -251,13 +345,15 @@ export function DiscoverClient({
 
     const q = search.trim().toLowerCase();
     if (q) {
-      base = base.filter((s) =>
-        `${s.title} ${s.summary} ${s.sourceName} ${s.domain} ${s.category} ${s.author}`
+      base = base.filter((s) => {
+        const disc = resolveStoryScienceDiscipline(s) ?? "";
+        return `${s.title} ${s.summary} ${s.sourceName} ${s.domain} ${s.category} ${disc} ${s.author}`
           .toLowerCase()
-          .includes(q)
-      );
+          .includes(q);
+      });
     }
 
+    const nowMs = Date.now();
     return [...base].sort((a, b) => {
       if (sort === "latest") {
         return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
@@ -265,13 +361,65 @@ export function DiscoverClient({
       if (sort === "discussed") {
         return b.commentCount - a.commentCount || b.upvotes - a.upvotes;
       }
-      return b.upvotes + b.commentCount * 4 - (a.upvotes + a.commentCount * 4);
+      if (sort === "top") {
+        return b.upvotes + b.commentCount * 4 - (a.upvotes + a.commentCount * 4);
+      }
+      const hotB = computeStoryHotScore({
+        upvotes: b.upvotes,
+        commentCount: b.commentCount,
+        publishedAt: b.publishedAt,
+        hnComments: b.repoStats?.hnComments,
+        nowMs,
+      });
+      const hotA = computeStoryHotScore({
+        upvotes: a.upvotes,
+        commentCount: a.commentCount,
+        publishedAt: a.publishedAt,
+        hnComments: a.repoStats?.hnComments,
+        nowMs,
+      });
+      return hotB - hotA || b.upvotes - a.upvotes;
     });
-  }, [stories, myTopicStories, category, sourceFilter, search, sort]);
+  }, [stories, myTopicStories, category, scienceDiscipline, sourceFilter, search, sort]);
 
   useEffect(() => {
     setVisibleCount(19);
-  }, [category, sourceFilter, search, sort]);
+  }, [category, scienceDiscipline, sourceFilter, search, sort]);
+
+  const selectCategory = (nextCat: FilterCategory) => {
+    setCategory(nextCat);
+    if (nextCat !== "Science") {
+      setScienceDiscipline("all");
+    }
+  };
+
+  const renderDisciplineTag = (story: StoryRecord, compact = false) => {
+    if (story.category !== "Science") return null;
+    const disc = resolveStoryScienceDiscipline(story);
+    if (!disc) return null;
+    const meta = SCIENCE_DISCIPLINE_META[disc];
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setCategory("Science");
+          setScienceDiscipline((prev) =>
+            category === "Science" && prev === disc ? "all" : disc
+          );
+        }}
+        title={`Filter Science: ${meta.label}`}
+        className={cn(
+          "rounded font-semibold transition-opacity hover:opacity-85",
+          compact ? "px-1.5 py-0.5 text-[10px]" : "px-1.5 py-0.5 text-[11px]"
+        )}
+        style={{ backgroundColor: meta.softBg, color: meta.accent }}
+      >
+        {meta.label}
+      </button>
+    );
+  };
 
   const sourceBreakdown = useMemo(() => {
     const map = new Map<string, number>();
@@ -423,6 +571,7 @@ export function DiscoverClient({
     { key: "trending", label: "Ranked" },
     { key: "latest", label: "Newest" },
     { key: "discussed", label: "Discussed" },
+    { key: "top", label: "Top" },
   ];
 
   return (
@@ -432,6 +581,7 @@ export function DiscoverClient({
         stories={stories}
         activeSource={sourceFilter}
         lastSyncedAt={lastSyncedAt}
+        excludeLeadId={lead?.id}
         onSelectSource={(src) => setSourceFilter(src)}
       />
 
@@ -470,7 +620,7 @@ export function DiscoverClient({
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setCategory(tab.key)}
+                  onClick={() => selectCategory(tab.key)}
                   className={cn(
                     "shrink-0 px-3 py-1.5 rounded-md text-xs font-medium border transition-all active:scale-[0.98]",
                     active
@@ -590,6 +740,69 @@ export function DiscoverClient({
         </div>
       </section>
 
+      {/* Science Sub-Discipline Filter Row */}
+      {category === "Science" && (
+        <div
+          role="group"
+          aria-label="Science discipline sub-filters"
+          className="anim-fade-up flex flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2"
+        >
+          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-subtle mr-1">
+            Discipline:
+          </span>
+          <button
+            type="button"
+            onClick={() => setScienceDiscipline("all")}
+            className={cn(
+              "px-2.5 py-1 rounded text-xs font-medium border transition-colors",
+              scienceDiscipline === "all"
+                ? "bg-ink text-canvas border-ink font-semibold"
+                : "bg-canvas border-line text-muted hover:text-ink"
+            )}
+          >
+            All Science{" "}
+            <span className="font-mono text-[10px] opacity-75 tabular-nums">
+              ({scienceDisciplineCounts.total})
+            </span>
+          </button>
+          {SCIENCE_DISCIPLINES.map((disc) => {
+            const active = scienceDiscipline === disc.key;
+            const count = scienceDisciplineCounts[disc.key] ?? 0;
+            return (
+              <button
+                key={disc.key}
+                type="button"
+                onClick={() => setScienceDiscipline(active ? "all" : disc.key)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium border transition-colors",
+                  active
+                    ? "font-semibold"
+                    : "bg-canvas border-line text-muted hover:text-ink hover:border-line-strong"
+                )}
+                style={
+                  active
+                    ? {
+                        backgroundColor: disc.softBg,
+                        borderColor: disc.accent,
+                        color: disc.accent,
+                      }
+                    : undefined
+                }
+              >
+                <span
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: disc.accent }}
+                />
+                <span>{disc.label}</span>
+                <span className="font-mono text-[10px] opacity-75 tabular-nums">
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Main Two-Column Forum Architecture */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left ~68%: Broadsheet Lead + Spotlight + Ruled Index */}
@@ -604,7 +817,7 @@ export function DiscoverClient({
                 <button
                   type="button"
                   onClick={() => {
-                    setCategory("All");
+                    selectCategory("All");
                     setSourceFilter("All");
                     setSearch("");
                   }}
@@ -660,6 +873,7 @@ export function DiscoverClient({
                             >
                               {lead.category}
                             </span>
+                            {renderDisciplineTag(lead)}
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
                               <span
                                 className="w-1.5 h-1.5 rounded-full"
@@ -827,6 +1041,7 @@ export function DiscoverClient({
                               >
                                 {story.category}
                               </span>
+                              {renderDisciplineTag(story, true)}
                             </div>
 
                             <button
@@ -991,6 +1206,7 @@ export function DiscoverClient({
                               >
                                 {story.category}
                               </span>
+                              {renderDisciplineTag(story)}
 
                               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
                                 <span

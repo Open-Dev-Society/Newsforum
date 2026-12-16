@@ -10,12 +10,28 @@ import {
   updateMarketQuoteById,
 } from "@/db/repositories/markets";
 import {
-  backfillSyncedStoryImage,
   findStoryBySlug,
   getExistingSyncStoryIndex,
   insertSyncedStory,
+  recomputeAllHotScores,
+  refreshSyncedStorySnapshot,
 } from "@/db/repositories/stories";
-import type { CoverVariant, RepoStats, StoryCategory, StoryRecord } from "@/types";
+import { inferScienceDiscipline } from "@/lib/science-discipline";
+import {
+  fetchArxivScienceStories,
+  fetchNatureScienceStories,
+  fetchOpenAlexScienceStories,
+  fetchPhysOrgStories,
+  fetchQuantaStories,
+} from "@/lib/science-sync";
+import type {
+  CoverVariant,
+  NormalizedLiveStory,
+  RepoStats,
+  StoryCategory,
+  StoryRecord,
+} from "@/types";
+export type { NormalizedLiveStory } from "@/types";
 
 const COVER_ROTATION: CoverVariant[] = [
   "neural-orb",
@@ -103,6 +119,10 @@ function buildIntelligenceProfile(
     ? `Ranked on Hacker News with ${repoStats.hnScore} points and ${repoStats.hnComments ?? 0} community replies.`
     : repoStats.lobstersScore
     ? `Discussed on Lobsters with ${repoStats.lobstersScore} points and ${repoStats.lobstersComments ?? 0} replies.`
+    : typeof repoStats.citedByCount === "number"
+    ? `Peer-reviewed publication indexed on OpenAlex with ${repoStats.citedByCount.toLocaleString()} citations.`
+    : repoStats.paperId && sourceName === "arXiv"
+    ? `Research preprint arXiv:${repoStats.paperId}${repoStats.scienceDiscipline ? ` (${repoStats.scienceDiscipline})` : ""}.`
     : repoStats.paperId
     ? `Indexed on Hugging Face Daily Papers (arXiv:${repoStats.paperId})${repoStats.hfUpvotes ? ` with ${repoStats.hfUpvotes} upvotes` : ""}.`
     : `Surfaced live via ${sourceName} in ${CATEGORY_STYLE[category].label}.`;
@@ -139,20 +159,6 @@ function buildIntelligenceProfile(
     bearCase: bearByCategory[category],
     signalScore: Math.max(68, Math.min(96, scoreBase)),
   };
-}
-
-export interface NormalizedLiveStory {
-  title: string;
-  summary: string;
-  sourceName: string;
-  sourceUrl: string;
-  author: string;
-  category: StoryCategory;
-  upvotes: number;
-  repoStats: RepoStats;
-  publishedAt: string;
-  bullets?: string[];
-  bodyText?: string;
 }
 
 export async function fetchHackerNewsStories(
@@ -351,7 +357,7 @@ export async function fetchGitHubTrendingRepos(
       sourceUrl: repo.html_url,
       author: repo.owner?.login || "Open Source",
       category: classifyStoryCategory(title, [language, ...(repo.topics ?? [])]),
-      upvotes: Math.max(25, Math.min(950, Math.round(stars / 25))),
+      upvotes: Math.max(28, Math.min(180, Math.round(Math.log10(Math.max(100, stars)) * 30))),
       repoStats: {
         stars,
         forks,
@@ -844,12 +850,20 @@ async function insertNormalizedLiveStory(
   const coverVariant =
     idx % 2 === 0 ? catStyle.cover : COVER_ROTATION[idx % COVER_ROTATION.length];
 
+  const repoStats: RepoStats =
+    item.category === "Science" && !item.repoStats.scienceDiscipline
+      ? {
+          ...item.repoStats,
+          scienceDiscipline: inferScienceDiscipline(`${item.title} ${item.summary}`),
+        }
+      : item.repoStats;
+
   const intel = buildIntelligenceProfile(
     item.title,
     item.summary,
     item.sourceName,
     item.category,
-    item.repoStats,
+    repoStats,
     item.upvotes
   );
   const bullets = item.bullets && item.bullets.length > 0 ? item.bullets : intel.bullets;
@@ -879,7 +893,7 @@ async function insertNormalizedLiveStory(
     mindblownCount: Math.max(2, Math.floor(item.upvotes * 0.1)),
     bullishCount: bullishBase,
     skepticCount: skepticBase,
-    repoStats: item.repoStats,
+    repoStats,
     publishedAt: item.publishedAt,
     createdAt: now,
   });
@@ -902,12 +916,17 @@ export async function syncLiveEverything(
     label: string;
     run: () => Promise<NormalizedLiveStory[]>;
   }> = [
-    { key: "hn", label: "Hacker News", run: () => fetchHackerNewsStories(fetchFn, 8) },
+    { key: "hn", label: "Hacker News", run: () => fetchHackerNewsStories(fetchFn, 12) },
     { key: "github", label: "GitHub Trending", run: () => fetchGitHubTrendingRepos(fetchFn, 5) },
     { key: "lobsters", label: "Lobsters", run: () => fetchLobstersStories(fetchFn, 6) },
     { key: "hf", label: "HF Papers", run: () => fetchHuggingFacePapers(fetchFn, 6) },
     { key: "spaceflight", label: "Spaceflight", run: () => fetchSpaceflightNews(fetchFn, 5) },
     { key: "devto", label: "DEV", run: () => fetchDevToStories(fetchFn, 5) },
+    { key: "quanta", label: "Quanta Magazine", run: () => fetchQuantaStories(fetchFn, 4) },
+    { key: "phys", label: "Phys.org", run: () => fetchPhysOrgStories(fetchFn, 6) },
+    { key: "arxiv", label: "arXiv", run: () => fetchArxivScienceStories(fetchFn, 6) },
+    { key: "openalex", label: "OpenAlex", run: () => fetchOpenAlexScienceStories(fetchFn, 6) },
+    { key: "nature", label: "Nature", run: () => fetchNatureScienceStories(fetchFn, 4) },
   ];
 
   const settled = await Promise.allSettled(fetchers.map((f) => f.run()));
@@ -946,8 +965,8 @@ export async function syncLiveEverything(
 
   // Enrich stories without an API-provided image via lightweight og:image lookup
   const needsOg = incoming
-    .filter((item) => !item.repoStats.imageUrl)
-    .slice(0, 10);
+    .filter((item) => !item.repoStats.imageUrl && !item.sourceUrl.includes("arxiv.org"))
+    .slice(0, 14);
   if (needsOg.length > 0) {
     await Promise.allSettled(
       needsOg.map(async (item) => {
@@ -958,24 +977,69 @@ export async function syncLiveEverything(
   }
 
   let insertedStories = 0;
+  const refreshQueue: Array<() => Promise<void>> = [];
+
   for (let i = 0; i < incoming.length; i++) {
     const item = incoming[i];
     const existing = existingByUrl.get(item.sourceUrl);
     if (existing) {
-      if (item.repoStats.imageUrl && !existing.repoStats.imageUrl) {
-        await backfillSyncedStoryImage({
-          storyId: existing.id,
-          prevStats: existing.repoStats,
-          imageUrl: item.repoStats.imageUrl,
-        });
+      if (existing.id > 0) {
+        const statsChanged =
+          (item.repoStats.hnScore !== undefined &&
+            item.repoStats.hnScore !== existing.repoStats.hnScore) ||
+          (item.repoStats.hnComments !== undefined &&
+            item.repoStats.hnComments !== existing.repoStats.hnComments) ||
+          (item.repoStats.stars !== undefined &&
+            item.repoStats.stars !== existing.repoStats.stars) ||
+          (item.repoStats.lobstersScore !== undefined &&
+            item.repoStats.lobstersScore !== existing.repoStats.lobstersScore) ||
+          (item.repoStats.hfUpvotes !== undefined &&
+            item.repoStats.hfUpvotes !== existing.repoStats.hfUpvotes) ||
+          (item.repoStats.citedByCount !== undefined &&
+            item.repoStats.citedByCount !== existing.repoStats.citedByCount) ||
+          (Boolean(item.repoStats.imageUrl) && !existing.repoStats.imageUrl) ||
+          (existing.sourceName === "GitHub Trending" && existing.upvotes > item.upvotes + 30) ||
+          (existing.summary.startsWith(
+            "Ranked among top engineering discussions on Hacker News ("
+          ) &&
+            existing.summary !== item.summary);
+
+        if (statsChanged) {
+          refreshQueue.push(() =>
+            refreshSyncedStorySnapshot({
+              storyId: existing.id,
+              prevSummary: existing.summary,
+              nextSummary: item.summary,
+              prevStats: existing.repoStats,
+              nextStats: item.repoStats,
+              nextUpstreamUpvotes: item.upvotes,
+              commentCount: existing.commentCount,
+              publishedAt: existing.publishedAt,
+            })
+          );
+        }
       }
       continue;
     }
-    existingByUrl.set(item.sourceUrl, { id: -1, repoStats: {} });
+    existingByUrl.set(item.sourceUrl, {
+      id: -1,
+      sourceName: item.sourceName,
+      summary: item.summary,
+      upvotes: item.upvotes,
+      commentCount: 0,
+      publishedAt: item.publishedAt,
+      repoStats: {},
+    });
 
     await insertNormalizedLiveStory(item, i, existingSlugs, now);
     insertedStories += 1;
   }
+
+  for (let i = 0; i < refreshQueue.length; i += 6) {
+    await Promise.allSettled(refreshQueue.slice(i, i + 6).map((fn) => fn()));
+  }
+
+  await recomputeAllHotScores();
 
   const mkt = await syncLiveMarkets(fetchFn);
   sources.push({
@@ -1007,7 +1071,7 @@ let activeSyncPromise: Promise<{
   sources: Array<{ source: string; label: string; count: number; status: string; message: string }>;
 }> | null = null;
 
-export async function syncLiveIfStale(maxAgeMs = 180_000): Promise<{
+export async function syncLiveIfStale(maxAgeMs = 60_000): Promise<{
   triggered: boolean;
   insertedStories: number;
   updatedMarkets: number;

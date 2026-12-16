@@ -5,6 +5,7 @@ import {
   DEFAULT_WATCHLIST_KEYWORDS,
   DEFAULT_WATCHLIST_TOPICS,
 } from "@/lib/constants";
+import { computeStoryHotScore } from "@/lib/ranking";
 import { parseJson } from "@/lib/utils";
 import type {
   CommentNode,
@@ -15,6 +16,7 @@ import type {
   PollRecord,
   ReactionKind,
   RepoStats,
+  ScienceDiscipline,
   StoryCategory,
   StoryRecord,
   WatchlistConfig,
@@ -107,8 +109,9 @@ function loadReaderState(readerId?: string): {
 
 export function getStories(options?: {
   category?: string;
+  discipline?: ScienceDiscipline;
   source?: string;
-  sort?: "trending" | "latest" | "discussed" | "signal";
+  sort?: "trending" | "latest" | "discussed" | "signal" | "top";
   query?: string;
   limit?: number;
   readerId?: string;
@@ -118,6 +121,11 @@ export function getStories(options?: {
 
   if (options?.category && options.category !== "All" && options.category !== "Trending") {
     conditions.push(eq(schema.stories.category, options.category));
+  }
+  if (options?.discipline) {
+    conditions.push(
+      like(schema.stories.repoStatsJson, `%"scienceDiscipline":"${options.discipline}"%`)
+    );
   }
   if (options?.source && options.source !== "All") {
     conditions.push(eq(schema.stories.sourceName, options.source));
@@ -148,11 +156,35 @@ export function getStories(options?: {
     .from(schema.stories)
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(orderBy, desc(schema.stories.publishedAt))
-    .limit(options?.limit ?? 80)
+    .limit(options?.sort === "trending" || !options?.sort ? 250 : (options?.limit ?? 80))
     .all();
 
   const { reactionsByStory, bookmarkedSet } = loadReaderState(options?.readerId);
-  return rows.map((r) => mapStory(r, reactionsByStory, bookmarkedSet));
+  const mapped = rows.map((r) => mapStory(r, reactionsByStory, bookmarkedSet));
+
+  if (options?.sort === "trending" || !options?.sort) {
+    const nowMs = Date.now();
+    mapped.sort((a, b) => {
+      const scoreA = computeStoryHotScore({
+        upvotes: a.upvotes,
+        commentCount: a.commentCount,
+        publishedAt: a.publishedAt,
+        hnComments: a.repoStats?.hnComments,
+        nowMs,
+      });
+      const scoreB = computeStoryHotScore({
+        upvotes: b.upvotes,
+        commentCount: b.commentCount,
+        publishedAt: b.publishedAt,
+        hnComments: b.repoStats?.hnComments,
+        nowMs,
+      });
+      return scoreB - scoreA || b.upvotes - a.upvotes;
+    });
+    return mapped.slice(0, options?.limit ?? 80);
+  }
+
+  return mapped;
 }
 
 export function getStoryBySlug(slug: string, readerId?: string): StoryRecord | null {

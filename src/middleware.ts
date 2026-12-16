@@ -8,12 +8,18 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
+  const cookies = request.cookies.getAll();
+  const hasAuthCookie = cookies.some((c) => c.name.startsWith("sb-"));
+  if (!hasAuthCookie) {
+    return NextResponse.next({ request });
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll() {
-        return request.cookies.getAll();
+        return cookies;
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));

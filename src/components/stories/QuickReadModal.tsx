@@ -2,7 +2,8 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { CATEGORY_STYLE } from "@/lib/constants";
+import { CATEGORY_STYLE, SCIENCE_DISCIPLINE_META } from "@/lib/constants";
+import { resolveStoryScienceDiscipline } from "@/lib/science-discipline";
 import { formatRelativeTime } from "@/lib/utils";
 import type { StoryRecord } from "@/types";
 import { StoryImage } from "@/components/feed/StoryImage";
@@ -25,6 +26,8 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
 
   if (!story) return null;
   const catStyle = CATEGORY_STYLE[story.category];
+  const discipline = resolveStoryScienceDiscipline(story);
+  const discMeta = discipline ? SCIENCE_DISCIPLINE_META[discipline] : null;
 
   return (
     <div
@@ -46,6 +49,14 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
             >
               {story.category}
             </span>
+            {discMeta && (
+              <span
+                className="px-2 py-0.5 rounded font-semibold uppercase"
+                style={{ backgroundColor: discMeta.softBg, color: discMeta.accent }}
+              >
+                {discMeta.label}
+              </span>
+            )}
             <span className="text-muted">{story.sourceName}</span>
             <span className="text-subtle">·</span>
             <span className="text-subtle">{formatRelativeTime(story.publishedAt)}</span>
@@ -105,6 +116,15 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
                 <span className="text-ink font-semibold">arXiv:{story.repoStats.paperId}</span>
               </>
             )}
+            {typeof story.repoStats?.citedByCount === "number" &&
+              story.repoStats.citedByCount > 0 && (
+                <>
+                  <span>·</span>
+                  <span className="text-ink font-semibold">
+                    {story.repoStats.citedByCount.toLocaleString()} citations
+                  </span>
+                </>
+              )}
           </div>
 
           <p className="text-sm sm:text-base text-muted leading-relaxed">{story.summary}</p>

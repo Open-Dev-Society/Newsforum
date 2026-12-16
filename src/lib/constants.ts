@@ -1,14 +1,14 @@
-import type { CommentStance, CoverVariant, StoryCategory } from "@/types";
+import type { CommentStance, CoverVariant, ScienceDiscipline, StoryCategory } from "@/types";
 
 export const SITE_CONFIG = {
   name: "Kyber",
   shortMark: "KB",
-  tagline: "Real-time tech dispatches, research papers, and builder debate.",
+  tagline: "Real-time tech & science dispatches, research papers, and builder debate.",
   description:
-    "Kyber syncs Hacker News, GitHub Trending, Lobsters, Hugging Face Papers, Spaceflight News, DEV, CoinGecko, and equity tickers continuously.",
+    "Kyber syncs Hacker News, GitHub Trending, Lobsters, Hugging Face Papers, Quanta Magazine, Phys.org, arXiv, OpenAlex, Nature, Spaceflight News, DEV, CoinGecko, and equity tickers continuously.",
   footerHeadline: "Signal over noise.",
   footerDescription:
-    "Kyber is an open-source tech newsroom and community forum under Open Dev Society—syncing Hacker News, GitHub, Lobsters, HF Papers, Spaceflight, DEV, and live markets into citation-first threads.",
+    "Kyber is an open-source tech & science newsroom and community forum under Open Dev Society—syncing Hacker News, GitHub, Lobsters, HF Papers, Quanta, Phys.org, arXiv, OpenAlex, Nature, Spaceflight, DEV, and live markets into citation-first threads.",
   repoUrl: "https://github.com/Open-Dev-Society/Newsforum",
   url: process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
 };
@@ -94,6 +94,11 @@ export const LIVE_SOURCES = [
   { key: "Hugging Face Papers", short: "HF Papers", color: "#D97706" },
   { key: "Spaceflight News", short: "Spaceflight", color: "#0EA5E9" },
   { key: "DEV Community", short: "DEV", color: "var(--dot-dev)" },
+  { key: "Quanta Magazine", short: "Quanta", color: "#EA580C" },
+  { key: "Phys.org", short: "Phys.org", color: "#0284C7" },
+  { key: "arXiv", short: "arXiv", color: "#B91C1C" },
+  { key: "OpenAlex", short: "OpenAlex", color: "#0D9488" },
+  { key: "Nature", short: "Nature", color: "#16A34A" },
   { key: "Editorial", short: "Editorial", color: "#8B5CF6" },
 ] as const;
 
@@ -105,6 +110,48 @@ export const CATEGORIES: StoryCategory[] = [
   "Dev",
   "Science",
 ];
+
+export const SCIENCE_DISCIPLINES: Array<{
+  key: ScienceDiscipline;
+  label: string;
+  accent: string;
+  softBg: string;
+}> = [
+  {
+    key: "physics",
+    label: "Physics",
+    accent: "#0284C7",
+    softBg: "rgba(2, 132, 199, 0.12)",
+  },
+  {
+    key: "chemistry",
+    label: "Chemistry",
+    accent: "#0D9488",
+    softBg: "rgba(13, 148, 136, 0.12)",
+  },
+  {
+    key: "math",
+    label: "Math",
+    accent: "#7C3AED",
+    softBg: "rgba(124, 58, 237, 0.12)",
+  },
+  {
+    key: "biology",
+    label: "Biology",
+    accent: "#16A34A",
+    softBg: "rgba(22, 163, 74, 0.12)",
+  },
+];
+
+export const SCIENCE_DISCIPLINE_META: Record<
+  ScienceDiscipline,
+  { key: ScienceDiscipline; label: string; accent: string; softBg: string }
+> = Object.fromEntries(
+  SCIENCE_DISCIPLINES.map((d) => [d.key, d])
+) as Record<
+  ScienceDiscipline,
+  { key: ScienceDiscipline; label: string; accent: string; softBg: string }
+>;
 
 export const COMMENT_STANCES: CommentStance[] = [
   "Builder",

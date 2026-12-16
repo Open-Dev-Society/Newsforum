@@ -3,13 +3,22 @@ import type { User } from "@supabase/supabase-js";
 import { getPgDb, isPostgresConfigured } from "@/db/pg";
 import * as pgSchema from "@/db/pg/schema";
 import { CATEGORY_STYLE } from "@/lib/constants";
+import { computeStoryHotScore } from "@/lib/ranking";
 import type {
   CoverVariant,
   ReactionKind,
   RepoStats,
+  ScienceDiscipline,
   StoryCategory,
   StoryRecord,
 } from "@/types";
+
+const VALID_DISCIPLINES = new Set<ScienceDiscipline>([
+  "physics",
+  "chemistry",
+  "math",
+  "biology",
+]);
 
 export const VALID_TOPIC_SLUGS = new Set([
   "ai",
@@ -51,19 +60,15 @@ export function topicNameFromSlug(slug: string): StoryCategory {
 export function computeHotScore(
   voteScore: number,
   commentCount: number,
-  publishedAtIso: string | Date
+  publishedAtIso: string | Date,
+  hnComments = 0
 ): number {
-  const ts =
-    publishedAtIso instanceof Date
-      ? publishedAtIso.getTime()
-      : new Date(publishedAtIso).getTime();
-  const ageHours = Number.isNaN(ts) ? 24 : Math.max(0, (Date.now() - ts) / 3_600_000);
-  return Number(
-    (
-      (Math.max(voteScore, 0) + Math.min(commentCount, 50) * 0.6 + 1) /
-      Math.pow(ageHours + 2, 1.5)
-    ).toFixed(4)
-  );
+  return computeStoryHotScore({
+    upvotes: voteScore,
+    commentCount,
+    publishedAt: publishedAtIso,
+    hnComments,
+  });
 }
 
 export function computeRankTier(reputationScore: number): string {
@@ -246,6 +251,14 @@ export function mapPgPostToStoryRecord(
   if (typeof rawStats.hfUpvotes === "number") cleanedStats.hfUpvotes = rawStats.hfUpvotes;
   if (typeof rawStats.devReactions === "number")
     cleanedStats.devReactions = rawStats.devReactions;
+  if (typeof rawStats.citedByCount === "number")
+    cleanedStats.citedByCount = rawStats.citedByCount;
+  if (
+    typeof rawStats.scienceDiscipline === "string" &&
+    VALID_DISCIPLINES.has(rawStats.scienceDiscipline as ScienceDiscipline)
+  ) {
+    cleanedStats.scienceDiscipline = rawStats.scienceDiscipline as ScienceDiscipline;
+  }
 
   const imageUrl = normalizeImageUrl(rawStats.imageUrl);
   if (imageUrl) cleanedStats.imageUrl = imageUrl;

@@ -6,7 +6,8 @@ import { listStories } from "@/db/repositories/stories";
 import { resolveReadActorId } from "@/lib/auth-actor";
 import { resolveOrSyncStoryBySlug } from "@/lib/live-sync";
 import { enrichStoryForReader } from "@/lib/article-reader";
-import { CATEGORY_STYLE } from "@/lib/constants";
+import { CATEGORY_STYLE, SCIENCE_DISCIPLINE_META } from "@/lib/constants";
+import { resolveStoryScienceDiscipline } from "@/lib/science-discipline";
 import { formatRelativeTime } from "@/lib/utils";
 import { StoryReactionBar } from "@/components/stories/StoryReactionBar";
 import { StoryImage } from "@/components/feed/StoryImage";
@@ -58,6 +59,8 @@ export default async function StoryPage({ params }: { params: { slug: string } }
 
   const related = relatedStories.filter((s) => s.id !== story.id);
   const catStyle = CATEGORY_STYLE[story.category];
+  const discipline = resolveStoryScienceDiscipline(story);
+  const discMeta = discipline ? SCIENCE_DISCIPLINE_META[discipline] : null;
 
   const displayAuthor = enriched.author || story.author;
   const displayDate = formatPublishedDate(enriched.publishedTime || story.publishedAt);
@@ -138,6 +141,14 @@ export default async function StoryPage({ params }: { params: { slug: string } }
               >
                 {story.category}
               </span>
+              {discMeta && (
+                <span
+                  className="px-2 py-0.5 rounded font-semibold uppercase tracking-wide"
+                  style={{ backgroundColor: discMeta.softBg, color: discMeta.accent }}
+                >
+                  {discMeta.label}
+                </span>
+              )}
               <span>{story.sourceName}</span>
               <span>·</span>
               <span>{formatRelativeTime(story.publishedAt)}</span>

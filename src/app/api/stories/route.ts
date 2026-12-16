@@ -2,30 +2,48 @@ import { NextResponse } from "next/server";
 import { createUserStory, listStories } from "@/db/repositories/stories";
 import { requireWriteActorContext, resolveReadActorId } from "@/lib/auth-actor";
 import { internalError, readJsonBody } from "@/lib/api-utils";
-import { CATEGORIES } from "@/lib/constants";
+import { CATEGORIES, SCIENCE_DISCIPLINES } from "@/lib/constants";
 import { attachReaderCookie } from "@/lib/reader";
 import { isSafeHttpUrl } from "@/lib/utils";
-import type { StoryCategory } from "@/types";
+import type { ScienceDiscipline, StoryCategory } from "@/types";
 
 export const dynamic = "force-dynamic";
+
+const VALID_DISCIPLINE_SET = new Set<string>(SCIENCE_DISCIPLINES.map((d) => d.key));
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get("category") ?? undefined;
+    const rawDiscipline = searchParams.get("discipline")?.toLowerCase();
+    const discipline =
+      rawDiscipline && VALID_DISCIPLINE_SET.has(rawDiscipline)
+        ? (rawDiscipline as ScienceDiscipline)
+        : undefined;
     const source = searchParams.get("source") ?? undefined;
     const sortParam = searchParams.get("sort");
     const sort =
-      sortParam === "latest" || sortParam === "discussed" || sortParam === "signal"
+      sortParam === "latest" ||
+      sortParam === "discussed" ||
+      sortParam === "signal" ||
+      sortParam === "top"
         ? sortParam
         : "trending";
     const query = searchParams.get("q") ?? undefined;
     const rawLimit = Number(searchParams.get("limit"));
     const limit =
-      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 120) : 80;
+      Number.isInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 250) : 200;
     const readerId = await resolveReadActorId();
 
-    const items = await listStories({ category, source, sort, query, limit, readerId });
+    const items = await listStories({
+      category,
+      discipline,
+      source,
+      sort,
+      query,
+      limit,
+      readerId,
+    });
     return NextResponse.json({ items, stories: items });
   } catch (err: unknown) {
     return internalError("GET /api/stories", err, "Failed to load threads.");

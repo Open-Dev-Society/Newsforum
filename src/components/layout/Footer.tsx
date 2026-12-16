@@ -219,7 +219,7 @@ export function Footer() {
               ·
             </span>
             <span className="text-muted">
-              Live Sources: HN · GitHub · Lobsters · HF Papers · Spaceflight · DEV · CoinGecko · Yahoo Finance
+              Live Sources: HN · GitHub · Lobsters · HF Papers · Quanta · Phys.org · arXiv · OpenAlex · Nature · Spaceflight · DEV · CoinGecko · Yahoo Finance
             </span>
           </div>
           <a

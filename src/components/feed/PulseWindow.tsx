@@ -12,6 +12,7 @@ interface PulseWindowProps {
   stories: StoryRecord[];
   activeSource: string;
   lastSyncedAt: string | null;
+  excludeLeadId?: number;
   onSelectSource: (source: string) => void;
 }
 
@@ -19,6 +20,7 @@ export function PulseWindow({
   stories,
   activeSource,
   lastSyncedAt,
+  excludeLeadId,
   onSelectSource,
 }: PulseWindowProps) {
   const totalThreads = stories.length;
@@ -36,22 +38,23 @@ export function PulseWindow({
     return counts;
   }, [stories]);
 
-  const newestDispatches = useMemo(
-    () =>
-      [...stories]
-        .sort(
-          (a, b) =>
-            new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
-        )
-        .slice(0, 4),
-    [stories]
-  );
+  const newestDispatches = useMemo(() => {
+    const sorted = [...stories].sort(
+      (a, b) =>
+        new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    );
+    const nonLead =
+      excludeLeadId !== undefined && sorted.length > 3
+        ? sorted.filter((s) => s.id !== excludeLeadId)
+        : sorted;
+    return nonLead.slice(0, 12);
+  }, [stories, excludeLeadId]);
 
   const visualDispatch = useMemo(
     () =>
-      newestDispatches.find((s) => Boolean(s.imageUrl)) ??
-      stories.find((s) => Boolean(s.imageUrl)),
-    [newestDispatches, stories]
+      newestDispatches.slice(0, 6).find((s) => Boolean(s.imageUrl)) ??
+      newestDispatches[0],
+    [newestDispatches]
   );
 
   const wireList = useMemo(
@@ -110,8 +113,9 @@ export function PulseWindow({
           </h1>
 
           <p className="text-sm text-muted max-w-xl leading-relaxed">
-            Live stories from Hacker News, GitHub, Lobsters, Hugging Face Papers,
-            Spaceflight News, and DEV, paired with builder &amp; skeptic debate.
+            Live stories from Hacker News, GitHub, Lobsters, HF Papers, Quanta,
+            Phys.org, arXiv, OpenAlex, Nature, Spaceflight, and DEV, paired with
+            builder &amp; skeptic debate.
           </p>
 
           {/* Source Filter Strip */}
@@ -123,7 +127,7 @@ export function PulseWindow({
               type="button"
               onClick={() => onSelectSource("All")}
               className={cn(
-                "px-2.5 py-0.5 rounded text-[11px] font-medium border transition-colors",
+                "px-2 py-0.5 rounded text-[11px] font-medium border transition-colors",
                 activeSource === "All"
                   ? "bg-flame-soft border-flame/50 text-flame font-semibold"
                   : "bg-surface-2/60 border-line text-muted hover:text-ink hover:border-line-strong"
@@ -141,7 +145,7 @@ export function PulseWindow({
                   type="button"
                   onClick={() => onSelectSource(active ? "All" : src.key)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-medium border transition-colors",
+                    "inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium border transition-colors",
                     active
                       ? "bg-flame-soft border-flame/50 text-flame font-semibold"
                       : "bg-surface-2/60 border-line text-muted hover:text-ink hover:border-line-strong"
@@ -178,16 +182,18 @@ export function PulseWindow({
               </Link>
             </div>
 
-            {visualDispatch && visualDispatch.imageUrl && (
+            {visualDispatch && (
               <Link
                 href={`/story/${visualDispatch.slug}`}
                 className="flex items-center gap-3 group pb-2 border-b border-line/70"
               >
-                <StoryImage
-                  src={visualDispatch.imageUrl}
-                  alt={visualDispatch.title}
-                  className="w-20 h-14 shrink-0"
-                />
+                {visualDispatch.imageUrl && (
+                  <StoryImage
+                    src={visualDispatch.imageUrl}
+                    alt={visualDispatch.title}
+                    className="w-20 h-14 shrink-0"
+                  />
+                )}
                 <div className="min-w-0 space-y-0.5">
                   <div className="font-mono text-[10px] text-subtle">
                     {visualDispatch.sourceName} ·{" "}

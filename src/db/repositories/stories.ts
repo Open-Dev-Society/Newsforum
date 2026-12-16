@@ -14,6 +14,7 @@ import type {
   CoverVariant,
   ReactionKind,
   RepoStats,
+  ScienceDiscipline,
   StoryCategory,
   StoryRecord,
 } from "@/types";
@@ -97,8 +98,9 @@ async function loadPgUserEngagement(
 
 export async function listStories(options?: {
   category?: string;
+  discipline?: ScienceDiscipline;
   source?: string;
-  sort?: "trending" | "latest" | "discussed" | "signal";
+  sort?: "trending" | "latest" | "discussed" | "signal" | "top";
   query?: string;
   limit?: number;
   readerId?: string;
@@ -115,6 +117,11 @@ export async function listStories(options?: {
 
   if (options?.category && options.category !== "All" && options.category !== "Trending") {
     conditions.push(eq(pgSchema.topics.slug, toTopicSlug(options.category)));
+  }
+  if (options?.discipline) {
+    conditions.push(
+      sql`${pgSchema.posts.repoStatsJson}->>'scienceDiscipline' = ${options.discipline}`
+    );
   }
   if (options?.source && options.source !== "All") {
     conditions.push(eq(pgSchema.posts.sourceName, options.source));
@@ -138,7 +145,9 @@ export async function listStories(options?: {
       ? desc(pgSchema.posts.commentCount)
       : options?.sort === "signal"
       ? desc(pgSchema.posts.signalScore)
-      : desc(pgSchema.posts.upvoteCount);
+      : options?.sort === "top"
+      ? desc(pgSchema.posts.upvoteCount)
+      : desc(pgSchema.posts.hotScore);
 
   const rows = await db
     .select({
@@ -148,7 +157,7 @@ export async function listStories(options?: {
     .from(pgSchema.posts)
     .innerJoin(pgSchema.topics, eq(pgSchema.posts.topicId, pgSchema.topics.id))
     .where(and(...conditions))
-    .orderBy(orderBy, desc(pgSchema.posts.publishedAt))
+    .orderBy(orderBy, desc(pgSchema.posts.upvoteCount), desc(pgSchema.posts.publishedAt))
     .limit(options?.limit ?? 80);
 
   const { reactionsByPost, bookmarkedSet } = await loadPgUserEngagement(
@@ -574,11 +583,22 @@ export async function toggleStoryReaction(params: {
     }
 
     const delta = active ? 1 : -1;
+    const nextUpvotes = Math.max(0, post.upvoteCount + delta);
+    const hnComments = Number(
+      ((post.repoStatsJson ?? {}) as Record<string, unknown>).hnComments ?? 0
+    );
+    const nextHotScore = computeHotScore(
+      nextUpvotes,
+      post.commentCount,
+      post.publishedAt,
+      hnComments
+    );
     const updated = await db
       .update(pgSchema.posts)
       .set({
         upvoteCount: sql`GREATEST(0, ${pgSchema.posts.upvoteCount} + ${delta})`,
         voteScore: sql`${pgSchema.posts.voteScore} + ${delta}`,
+        hotScore: nextHotScore,
       })
       .where(eq(pgSchema.posts.id, params.storyId))
       .returning();
@@ -763,8 +783,18 @@ export async function toggleStoryBookmark(params: {
   return { status: 200, saved, bookmarked: saved };
 }
 
+export interface ExistingSyncEntry {
+  id: number;
+  sourceName: string;
+  summary: string;
+  upvotes: number;
+  commentCount: number;
+  publishedAt: string;
+  repoStats: Record<string, unknown>;
+}
+
 export async function getExistingSyncStoryIndex(): Promise<{
-  existingByUrl: Map<string, { id: number; repoStats: Record<string, unknown> }>;
+  existingByUrl: Map<string, ExistingSyncEntry>;
   existingSlugs: Set<string>;
 }> {
   if (!isPostgresActive()) {
@@ -772,17 +802,19 @@ export async function getExistingSyncStoryIndex(): Promise<{
     const rows = db
       .select({
         id: sqliteSchema.stories.id,
+        sourceName: sqliteSchema.stories.sourceName,
         sourceUrl: sqliteSchema.stories.sourceUrl,
+        summary: sqliteSchema.stories.summary,
+        upvotes: sqliteSchema.stories.upvotes,
+        commentCount: sqliteSchema.stories.commentCount,
+        publishedAt: sqliteSchema.stories.publishedAt,
         repoStatsJson: sqliteSchema.stories.repoStatsJson,
         slug: sqliteSchema.stories.slug,
       })
       .from(sqliteSchema.stories)
       .all();
 
-    const existingByUrl = new Map<
-      string,
-      { id: number; repoStats: Record<string, unknown> }
-    >();
+    const existingByUrl = new Map<string, ExistingSyncEntry>();
     const existingSlugs = new Set<string>();
     for (const r of rows) {
       existingSlugs.add(r.slug);
@@ -792,7 +824,15 @@ export async function getExistingSyncStoryIndex(): Promise<{
       } catch {
         repoStats = {};
       }
-      existingByUrl.set(r.sourceUrl, { id: r.id, repoStats });
+      existingByUrl.set(r.sourceUrl, {
+        id: r.id,
+        sourceName: r.sourceName,
+        summary: r.summary,
+        upvotes: r.upvotes,
+        commentCount: r.commentCount,
+        publishedAt: r.publishedAt,
+        repoStats,
+      });
     }
     return { existingByUrl, existingSlugs };
   }
@@ -801,40 +841,63 @@ export async function getExistingSyncStoryIndex(): Promise<{
   const rows = await db
     .select({
       id: pgSchema.posts.id,
+      sourceName: pgSchema.posts.sourceName,
       sourceUrl: pgSchema.posts.sourceUrl,
+      summary: pgSchema.posts.summary,
+      upvoteCount: pgSchema.posts.upvoteCount,
+      commentCount: pgSchema.posts.commentCount,
+      publishedAt: pgSchema.posts.publishedAt,
       repoStatsJson: pgSchema.posts.repoStatsJson,
       slug: pgSchema.posts.slug,
     })
     .from(pgSchema.posts);
 
-  const existingByUrl = new Map<
-    string,
-    { id: number; repoStats: Record<string, unknown> }
-  >();
+  const existingByUrl = new Map<string, ExistingSyncEntry>();
   const existingSlugs = new Set<string>();
   for (const r of rows) {
     existingSlugs.add(r.slug);
     existingByUrl.set(r.sourceUrl, {
       id: r.id,
+      sourceName: r.sourceName,
+      summary: r.summary,
+      upvotes: r.upvoteCount,
+      commentCount: r.commentCount,
+      publishedAt:
+        r.publishedAt instanceof Date ? r.publishedAt.toISOString() : String(r.publishedAt),
       repoStats: (r.repoStatsJson ?? {}) as Record<string, unknown>,
     });
   }
   return { existingByUrl, existingSlugs };
 }
 
-export async function backfillSyncedStoryImage(params: {
+export async function refreshSyncedStorySnapshot(params: {
   storyId: number;
+  prevSummary: string;
+  nextSummary?: string;
   prevStats: Record<string, unknown>;
-  imageUrl: string;
+  nextStats: RepoStats;
+  nextUpstreamUpvotes: number;
+  commentCount: number;
+  publishedAt: string;
 }): Promise<void> {
+  const mergedStats: Record<string, unknown> = {
+    ...params.prevStats,
+    ...params.nextStats,
+    imageUrl: params.prevStats.imageUrl || params.nextStats.imageUrl,
+    scienceDiscipline: params.prevStats.scienceDiscipline || params.nextStats.scienceDiscipline,
+  };
+
+  const shouldRefreshSummary =
+    Boolean(params.nextSummary) &&
+    params.prevSummary.startsWith("Ranked among top engineering discussions on Hacker News (");
+
   if (!isPostgresActive()) {
     const { db } = getDb();
     db.update(sqliteSchema.stories)
       .set({
-        repoStatsJson: JSON.stringify({
-          ...params.prevStats,
-          imageUrl: params.imageUrl,
-        }),
+        upvotes: Math.max(1, params.nextUpstreamUpvotes),
+        repoStatsJson: JSON.stringify(mergedStats),
+        ...(shouldRefreshSummary ? { summary: params.nextSummary } : {}),
       })
       .where(eq(sqliteSchema.stories.id, params.storyId))
       .run();
@@ -842,15 +905,54 @@ export async function backfillSyncedStoryImage(params: {
   }
 
   const { db } = getPgDb();
+  const voteRows = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(pgSchema.postVotes)
+    .where(and(eq(pgSchema.postVotes.postId, params.storyId), eq(pgSchema.postVotes.value, 1)));
+  const localVotes = Number(voteRows[0]?.count ?? 0);
+  const nextUpvoteCount = Math.max(1, params.nextUpstreamUpvotes) + localVotes;
+  const nextHot = computeHotScore(
+    nextUpvoteCount,
+    params.commentCount,
+    params.publishedAt,
+    Number(mergedStats.hnComments ?? 0)
+  );
+
   await db
     .update(pgSchema.posts)
     .set({
-      repoStatsJson: {
-        ...params.prevStats,
-        imageUrl: params.imageUrl,
-      },
+      upvoteCount: nextUpvoteCount,
+      voteScore: nextUpvoteCount,
+      hotScore: nextHot,
+      repoStatsJson: mergedStats,
+      ...(shouldRefreshSummary ? { summary: params.nextSummary } : {}),
+      updatedAt: new Date(),
     })
     .where(eq(pgSchema.posts.id, params.storyId));
+}
+
+export async function recomputeAllHotScores(): Promise<void> {
+  if (!isPostgresActive()) return;
+  const { db } = getPgDb();
+  await db.execute(sql`
+    UPDATE posts
+    SET hot_score = ROUND(
+      (
+        (
+          GREATEST(vote_score, 0)
+          + LEAST(GREATEST(comment_count, 0), 50) * 1.5
+          + LEAST(
+              GREATEST(COALESCE((repo_stats_json->>'hnComments')::int, 0), 0),
+              400
+            ) * 0.15
+          + 1
+        )
+        / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - published_at)) / 3600.0, 0) + 2, 1.65)
+      )::numeric,
+      4
+    )::double precision
+    WHERE status = 'published' AND deleted_at IS NULL
+  `);
 }
 
 export async function insertSyncedStory(params: {
@@ -946,7 +1048,12 @@ export async function insertSyncedStory(params: {
       status: "published",
       upvoteCount: params.upvotes,
       voteScore: params.upvotes,
-      hotScore: computeHotScore(params.upvotes, 0, publishedDate),
+      hotScore: computeHotScore(
+        params.upvotes,
+        0,
+        publishedDate,
+        params.repoStats.hnComments ?? 0
+      ),
       repoStatsJson: {
         ...params.repoStats,
         legacyReactions: {

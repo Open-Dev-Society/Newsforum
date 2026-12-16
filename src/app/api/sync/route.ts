@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     };
 
     if (auto) {
-      staleRes = await syncLiveIfStale(120_000);
+      staleRes = await syncLiveIfStale(60_000);
     }
 
     const readerId = await resolveReadActorId();
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       getLastSyncMetadata(),
       listMarketSnapshots(),
       staleRes.triggered || includeFeed
-        ? listStories({ sort: "trending", limit: 80, readerId })
+        ? listStories({ sort: "trending", limit: 200, readerId })
         : Promise.resolve(undefined),
     ]);
 
@@ -53,7 +53,7 @@ export async function POST() {
     const result = await syncLiveEverything();
     const readerId = await resolveReadActorId();
     const [stories, markets] = await Promise.all([
-      listStories({ sort: "trending", limit: 80, readerId }),
+      listStories({ sort: "trending", limit: 200, readerId }),
       listMarketSnapshots(),
     ]);
 

@@ -17,15 +17,17 @@ export function isPostgresConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
 }
 
-export function getPgDb(): { db: KyberPgDb; sql: ReturnType<typeof postgres> } {
+export function getPgDb(connectionUrl = process.env.DATABASE_URL?.trim()): {
+  db: KyberPgDb;
+  sql: ReturnType<typeof postgres>;
+} {
   if (typeof window !== "undefined") {
     throw new Error("getPgDb() is strictly server-side and cannot run in the browser.");
   }
 
-  const connectionUrl = process.env.DATABASE_URL?.trim();
   if (!connectionUrl) {
     throw new Error(
-      "DATABASE_URL is not configured. Set it in .env.local to connect to Supabase PostgreSQL."
+      "DATABASE_URL is not configured. Set it in .env.local to connect to Supabase PostgreSQL.",
     );
   }
 
@@ -39,7 +41,7 @@ export function getPgDb(): { db: KyberPgDb; sql: ReturnType<typeof postgres> } {
 
   // prepare: false is required for Supavisor / PgBouncer transaction poolers
   const sql = postgres(connectionUrl, {
-    max: 10,
+    max: 4,
     idle_timeout: 20,
     connect_timeout: 10,
     prepare: false,

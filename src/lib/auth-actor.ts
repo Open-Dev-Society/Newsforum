@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { isPostgresConfigured } from "@/db/pg";
 import { ensureUserProfile } from "@/db/repositories/helpers";
-import { getOrCreateReaderId, getReaderIdFromCookies } from "@/lib/reader";
+import { getReaderIdFromCookies } from "@/lib/reader";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { getAuthenticatedUser } from "@/lib/supabase/server";
 
 /**
  * Resolves the active reader identifier for read queries:
  * - In Supabase/Postgres mode, uses the verified Supabase Auth user UUID (or undefined for public reads).
- * - In offline SQLite mode, falls back to the anonymous `of_reader_id` cookie.
+ * - Local and Neon readers use the publication member session.
  */
 export async function resolveReadActorId(): Promise<string | undefined> {
   if (isSupabaseConfigured() && isPostgresConfigured()) {
@@ -36,7 +36,7 @@ export interface WriteActorContext {
 
 /**
  * Verifies identity for community mutations (voting, commenting, bookmarking, posting, polls).
- * Enforces Supabase Auth when configured, while keeping SQLite reader-cookie fallback for offline tests.
+ * Use the signed-in member for writes on either backend.
  */
 export async function requireWriteActorContext(): Promise<WriteActorContext> {
   if (isSupabaseConfigured() && isPostgresConfigured()) {
@@ -66,10 +66,19 @@ export async function requireWriteActorContext(): Promise<WriteActorContext> {
     };
   }
 
-  const { readerId, isNew } = getOrCreateReaderId();
+  const readerId = await getReaderIdFromCookies();
+  if (!readerId) {
+    return {
+      actorId: "",
+      isReaderCookieNew: false,
+      user: null,
+      profile: null,
+      errorResponse: NextResponse.json({ error: "Sign in to continue." }, { status: 401 }),
+    };
+  }
   return {
     actorId: readerId,
-    isReaderCookieNew: isNew,
+    isReaderCookieNew: false,
     user: null,
     profile: null,
     errorResponse: null,

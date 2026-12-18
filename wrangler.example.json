@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dear-localhost",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "dearlocalhost.opendevsociety.org",
+      "custom_domain": true
+    }
+  ],
+  "preview_urls": false,
+  "vars": {
+    "DL_RUNTIME": "workers",
+    "AUTH_PROVIDER": "better-auth",
+    "NEXT_PUBLIC_SITE_URL": "https://dearlocalhost.opendevsociety.org"
+  }
+}

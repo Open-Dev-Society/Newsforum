@@ -1,16 +1,17 @@
+import { requireMember } from "@/lib/member";
 import { NextResponse } from "next/server";
-import { listSavedStories, toggleStoryBookmark } from "@/db/repositories/stories";
-import { requireWriteActorContext, resolveReadActorId } from "@/lib/auth-actor";
+import { community } from "@/db/community";
+import { onNeon } from "@/db/pg/neon";
+import { getSavedStories } from "@/db/queries";
 import { internalError, readJsonBody } from "@/lib/api-utils";
-import { attachReaderCookie } from "@/lib/reader";
+import { getReaderIdFromCookies } from "@/lib/reader";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const readerId = await resolveReadActorId();
-    const items = await listSavedStories(readerId);
-    return NextResponse.json({ items });
+    const readerId = await getReaderIdFromCookies();
+    return NextResponse.json({ items: await getSavedStories(readerId) });
   } catch (err: unknown) {
     return internalError("GET /api/bookmarks", err, "Failed to load saved stories.");
   }
@@ -18,9 +19,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const actor = await requireWriteActorContext();
-    if (actor.errorResponse) return actor.errorResponse;
-
+    const { member, error } = await requireMember(request);
+    if (error) return error;
     const body = await readJsonBody<{ storyId?: unknown }>(request);
     if (!body) {
       return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
@@ -31,19 +31,33 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid storyId." }, { status: 400 });
     }
 
-    const outcome = await toggleStoryBookmark({
-      storyId,
-      userIdOrReaderId: actor.actorId,
-    });
-    if (outcome.status !== 200) {
-      return NextResponse.json({ error: outcome.error }, { status: outcome.status });
-    }
-
-    const response = NextResponse.json({
-      saved: outcome.saved,
-      bookmarked: outcome.bookmarked,
-    });
-    return attachReaderCookie(response, actor.actorId, actor.isReaderCookieNew);
+    const readerId = "member:" + member.id;
+    const result = await community()
+      .transaction()
+      .execute(async (tx) => {
+        const story = await tx
+          .selectFrom("stories")
+          .selectAll()
+          .where("id", "=", storyId)
+          .$if(onNeon(), (q) => q.forUpdate())
+          .executeTakeFirst();
+        if (!story) return null;
+        const removed = await tx
+          .deleteFrom("bookmarks")
+          .where("readerId", "=", readerId)
+          .where("storyId", "=", storyId)
+          .returning("id")
+          .executeTakeFirst();
+        if (!removed)
+          await tx
+            .insertInto("bookmarks")
+            .values({ readerId, storyId, createdAt: new Date().toISOString() })
+            .execute();
+        return { saved: !removed, bookmarked: !removed };
+      });
+    return result
+      ? NextResponse.json(result)
+      : NextResponse.json({ error: "Story not found." }, { status: 404 });
   } catch (err: unknown) {
     return internalError("POST /api/bookmarks", err, "Bookmark failed.");
   }

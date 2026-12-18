@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 336" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <circle cx="1.2" cy="1.2" r="1.1" fill="#27221c"/>
+    </pattern>
+    <pattern id="fine" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-26)">
+      <circle cx="1" cy="1" r=".8" fill="#2a241c"/>
+    </pattern>
+    <path id="spark" d="M0-17Q2-2 13 0Q2 2 0 17Q-2 2-13 0Q-2-2 0-17Z"/>
+  </defs>
+  <!-- A paper plane loops around the open envelope. -->
+  <path d="M44 217C-10 209 8 145 72 138c56-6 50 58 11 47-51-14-12-100 43-117 100-31 191 72 284 40 50-17 37-71 3-55-36 17 14 57 53 10" stroke="#fff3d6" stroke-dasharray="5 8" stroke-width="2"/>
+  <g fill="#ffedbf">
+    <use href="#spark" x="56" y="93"/><use href="#spark" transform="translate(356 46) scale(.68)"/>
+    <use href="#spark" transform="translate(478 175) scale(.84)"/><use href="#spark" transform="translate(104 301) scale(.75)"/>
+    <circle cx="82" cy="54" r="2"/><circle cx="382" cy="18" r="2"/><circle cx="454" cy="291" r="2.5"/>
+    <circle cx="109" cy="219" r="2.4"/><circle cx="482" cy="109" r="1.7"/>
+  </g>
+  <g fill="#ff712c">
+    <use href="#spark" transform="translate(118 117) scale(.56)"/>
+    <use href="#spark" x="412" y="248"/><use href="#spark" transform="translate(390 265) scale(.47)"/>
+    <use href="#spark" transform="translate(41 267) scale(.91)"/>
+  </g>
+  <g stroke="#1e1b17" stroke-width="2.6">
+    <path d="m412 28 110-21-52 66-14-27-22 10 5-16Z" fill="#fff9e9"/>
+    <path d="m439 40 83-33-66 39-22 10Z" fill="#ff6929"/>
+    <path d="m434 56 22-10-10-3Z" fill="#211f1b"/>
+    <path d="m456 46 66-39-46 51Z" stroke="none" fill="url(#fine)"/>
+    <path d="m404 32-19 4m25 4-8 3m90 26 11-14" stroke="#ffefcf" stroke-width="1.8"/>
+  </g>
+  <g transform="rotate(-10 256 182)" stroke="#201e1b" stroke-width="3.2">
+    <!-- Envelope back and its folded, stippled lining -->
+    <path d="M124 144 244 43q12-11 24-1l119 102v139q0 10-10 10H134q-10 0-10-10Z" fill="#ff6627" stroke="#fff2d5" stroke-width="6.5"/>
+    <path d="M124 144 244 43q12-11 24-1l119 102v139q0 10-10 10H134q-10 0-10-10Z" fill="#ff753a"/>
+    <path d="m127 144 116-85q13-9 25 0l116 85-129 101Z" fill="#d24513"/>
+    <path d="m127 144 116-85q13-9 25 0l116 85-129 101Z" fill="url(#dots)"/>
+    <!-- A typeset letter, with a terminal stamp -->
+    <g transform="rotate(4 252 120)">
+      <path d="M157 227V44q0-5 6-5h193l14 14v175Z" fill="#ffc055"/>
+      <path d="M150 227V36q0-6 6-6h188l18 17v186Z" fill="#fff8e7"/>
+      <path d="m344 30 18 17h-18Z" fill="#ffc05a" stroke-width="2"/>
+      <path d="M170 53h77m-77 9h51" stroke-width="4"/>
+      <path d="M170 78h170" stroke-width="1.4"/>
+      <g transform="translate(290 42) scale(.86)">
+        <rect width="45" height="32" rx="5" fill="#ff702b"/>
+        <path d="M5 26V7q0-2 2-2h31q2 0 2 2v19Z" fill="#211f1c"/>
+        <path d="M16 11v3m13-3v3m-15 4q8 7 16 0" stroke="#fff8eb" stroke-width="2.2"/>
+        <path d="M12 34h21" stroke-width="3"/>
+      </g>
+      <rect x="170" y="94" width="57" height="44" rx="3" fill="#ffc755" stroke-width="2.1"/>
+      <path d="M171 119q24 9 55-20v38h-55Z" fill="url(#fine)" stroke="none"/>
+      <path d="m185 108 9 8-9 8m15 0h11" stroke-width="4.5"/>
+      <path d="M242 98h96m-96 12h72m-72 15h95m-95 10h79m-151 19h167m-167 12h146m-146 12h164m-164 12h94" stroke-width="2.6"/>
+      <path d="M153 143 257 224l101-76v72H152Z" stroke="none" fill="url(#fine)"/>
+    </g>
+    <path d="M124 144 255 238 387 144v140q0 9-11 9H134q-10 0-10-10Z" fill="#ff7836"/>
+    <path d="M129 153 255 241l126-88-4 37-121 75Z" fill="url(#dots)" stroke="none"/>
+    <path d="M127 289 244 202q11-9 24 0l116 87q-3 4-10 4H134q-5 0-7-4Z" fill="#ff6527"/>
+    <path d="M134 288q137-13 162-60l82 60Z" stroke="none" fill="url(#dots)"/>
+    <path d="M135 171v94m6-11v9m236-93v83m-240 30 104-77m33 9 57 43" stroke="#ffb268" stroke-width="1.6"/>
+    <circle cx="256" cy="214" r="22" fill="#fff8e5"/>
+    <path d="M256 226c-4-4-14-10-14-17 0-8 10-10 14-3 4-7 14-5 14 3 0 7-10 13-14 17Z" stroke-width="2.1" fill="#ff6527"/>
+    <path d="M109 233H65m45 12H40m72 11H84m312-80h32m-27 11h53m-51 10h11" stroke="#ffedc9" stroke-width="2.4"/>
+    <path d="M145 26 127 8m34 9-4-15m-27 39-19-7" stroke="#ff8a45" stroke-width="3.6"/>
+  </g>
+</svg>

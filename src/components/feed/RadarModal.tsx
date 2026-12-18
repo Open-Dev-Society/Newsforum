@@ -1,4 +1,6 @@
 "use client";
+import { memberFetch } from "../auth/MemberProvider";
+import { Dialog } from "@/components/layout/Dialog";
 
 import React, { useState } from "react";
 import { CATEGORIES } from "@/lib/constants";
@@ -22,9 +24,7 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
   if (!isOpen) return null;
 
   const toggleTopic = (t: StoryCategory) => {
-    setTopics((prev) =>
-      prev.includes(t) ? prev.filter((item) => item !== t) : [...prev, t]
-    );
+    setTopics((prev) => (prev.includes(t) ? prev.filter((item) => item !== t) : [...prev, t]));
   };
 
   const addKeyword = () => {
@@ -37,7 +37,7 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
   const handleSave = async () => {
     setSaving(true);
     try {
-      const res = await fetch("/api/watchlist", {
+      const res = await memberFetch("/api/watchlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ topics, keywords }),
@@ -53,21 +53,12 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Customize My Topics"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-lg border border-line bg-surface shadow-sheet p-5 sm:p-6 space-y-5"
-      >
+    <Dialog label="Customize My Topics" onClose={onClose}>
+      <div className="w-full max-w-lg panel shadow-sheet p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between border-b border-line pb-3">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-flame" />
-            <h2 className="text-base font-bold text-ink">Customize My Topics</h2>
+            <h2 className="text-base font-semibold text-ink">Customize My Topics</h2>
           </div>
           <button
             type="button"
@@ -80,9 +71,7 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
         </div>
 
         <div className="space-y-2">
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-subtle">
-            Tracked Topics
-          </div>
+          <div className="text-[13px] font-semibold text-muted">Tracked Topics</div>
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map((cat) => {
               const active = topics.includes(cat);
@@ -90,12 +79,13 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
                 <button
                   key={cat}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => toggleTopic(cat)}
                   className={cn(
-                    "px-3 py-1.5 rounded-md border text-xs font-medium transition-colors",
+                    "px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
                     active
-                      ? "bg-ink text-canvas border-ink"
-                      : "bg-canvas border-line text-muted hover:text-ink"
+                      ? "bg-flame-soft text-flame border-flame/30"
+                      : "bg-canvas border-line text-muted hover:text-ink",
                   )}
                 >
                   {cat}
@@ -106,7 +96,7 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
         </div>
 
         <div className="space-y-2.5">
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-subtle">
+          <div className="text-[13px] font-semibold text-muted">
             Tracked Keywords ({keywords.length}/12)
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -131,6 +121,8 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
           <div className="flex gap-2">
             <input
               type="text"
+              maxLength={32}
+              aria-label="Keyword"
               value={kwInput}
               onChange={(e) => setKwInput(e.target.value)}
               onKeyDown={(e) => {
@@ -140,12 +132,12 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
                 }
               }}
               placeholder="Add keyword (e.g. WebGPU, Rust, SQLite)"
-              className="flex-1 px-3 py-1.5 rounded-md bg-canvas border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
+              className="flex-1 px-3 py-1.5 rounded-lg bg-canvas border border-line text-sm text-ink placeholder:text-subtle focus:outline-none focus:border-flame"
             />
             <button
               type="button"
               onClick={addKeyword}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-line bg-surface-2 text-xs font-medium text-ink"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line bg-surface-2 text-xs font-medium text-ink"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add</span>
@@ -157,7 +149,7 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 rounded-md border border-line text-xs text-muted hover:text-ink"
+            className="px-3.5 py-1.5 rounded-lg border border-line text-xs text-muted hover:text-ink"
           >
             Cancel
           </button>
@@ -165,12 +157,12 @@ export function RadarModal({ isOpen, onClose, watchlist, onSave }: RadarModalPro
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="px-4 py-1.5 rounded-md bg-flame text-white text-xs font-semibold hover:opacity-95 disabled:opacity-60"
+            className="px-4 py-1.5 rounded-lg bg-flame text-white text-xs font-semibold hover:opacity-95 disabled:opacity-60"
           >
             {saving ? "Saving..." : "Save Topics"}
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 300" fill="none" stroke="#24221d" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3">
+  <defs>
+    <pattern id="tone" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <circle cx="2" cy="2" r=".95" fill="#24221d" stroke="none"/>
+    </pattern>
+    <pattern id="shade" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M0 0V4" stroke-width="2.8"/>
+    </pattern>
+    <path id="spark" stroke="none" d="M0-14Q1-2 11 0Q1 2 0 14Q-1 2-11 0Q-1-2 0-14Z"/>
+    <g id="finger">
+      <rect width="23" height="11" rx="5.5" fill="#fffbec"/>
+      <path d="M3 4q8 3 18 0v3q0 4-6 4H6q-5 0-5-4Z" fill="url(#tone)" stroke="none"/>
+    </g>
+    <g id="hand">
+      <path d="M6 14C-9 3-20 11-21 26Q-20 49 1 45L14 38Z" fill="#ff7130"/>
+      <path d="M-19 19q0 17 22 17l-1 9q-24-1-21-26Z" fill="url(#shade)"/>
+      <use href="#finger" x="0" y="0"/><use href="#finger" x="-2" y="11"/><use href="#finger" x="-1" y="22"/>
+    </g>
+    <g id="rows" stroke-width="1.5">
+      <path d="M0 0h35M0 5h34M0 10h35M0 15h32M0 20h35M0 25h19"/>
+    </g>
+  </defs>
+  <ellipse cx="253" cy="269" rx="152" ry="16" fill="url(#tone)" stroke="none"/>
+  <ellipse cx="251" cy="269" rx="106" ry="6" fill="#24221d" stroke="none"/>
+  <g stroke-width="1.55" stroke-dasharray="4 6">
+    <path d="M170 94C121 84 142 15 71 64S64 175 127 187"/>
+    <path d="M323 84C410-4 477 115 394 171S401 248 428 229"/>
+    <path d="M56 198Q63 254 148 245"/>
+  </g>
+  <g fill="#24221d">
+    <use href="#spark" x="33" y="126"/><use href="#spark" x="340" y="30" transform="rotate(10 340 30)"/>
+    <use href="#spark" transform="translate(391 264) scale(.68)"/>
+    <circle cx="111" cy="127" r="2"/><circle cx="370" cy="122" r="2"/>
+  </g>
+  <g fill="#ff6729">
+    <use href="#spark" x="141" y="31"/><use href="#spark" x="455" y="149"/>
+    <use href="#spark" transform="translate(84 255) scale(.85)"/>
+    <path d="M135 113l-13-6m18-2-10-15m1 33-15 1m232-12 8-11m-4 21 13-3" stroke="#f56425" stroke-width="3"/>
+  </g>
+  <!-- Enamel housing, telescoping antenna and earpieces. -->
+  <g transform="rotate(-5 242 110)">
+    <path d="M240 58l-6-35" stroke-width="5"/>
+    <path d="M222 56v-9q1-5 7-5h17q5 0 5 5v9Z" fill="#fff9e9"/>
+    <circle cx="232" cy="19" r="10" fill="#ff6428"/>
+    <path d="M226 17q1-4 5-4" stroke="#fffaf0"/>
+    <rect x="145" y="85" width="194" height="49" rx="13" fill="#ff782d"/>
+    <path d="M148 108q8 14 23 13h146l21-6v6q0 12-12 12H157q-11 0-11-13Z" fill="url(#shade)" stroke="none"/>
+    <rect x="219" y="143" width="48" height="43" fill="#24221d"/>
+    <path d="M222 162h40m-40 6h40" stroke="#fff9eb"/>
+    <rect x="161" y="52" width="161" height="105" rx="26" fill="#ff7235"/>
+    <path d="M168 75q3-17 20-17h95" stroke="#ffcf91" stroke-width="3"/>
+    <path d="M304 54q7 7 7 21v51q0 21-23 21h-99q-17 0-26-10 5 20 26 20h106q27 0 27-25V79q0-19-18-25Z" fill="url(#tone)" stroke="none"/>
+    <rect x="173" y="65" width="132" height="76" rx="22" fill="#fff8e3"/>
+    <rect x="177" y="69" width="124" height="68" rx="20" fill="#24221d"/>
+    <path d="M183 88q3-13 16-13h30" stroke="#646056" stroke-width="2.4"/>
+    <g fill="#fff9e8" stroke="none">
+      <rect x="208" y="90" width="10" height="22" rx="5"/>
+      <rect x="259" y="90" width="10" height="22" rx="5"/>
+    </g>
+    <path d="M229 113q9 12 19 0" stroke="#fff9e8" stroke-width="3.5"/>
+    <path d="M197 116h10m65 0h10" stroke="#ff803e" stroke-width="3.5"/>
+    <path d="M273 149h19m-27 0h2" stroke-width="3.7"/>
+  </g>
+  <path d="M150 240q-19-65 56-69l32 6 28-8q78-3 86 58l-32 26H177Z" fill="#ff6526"/>
+  <!-- Folded broadsheet. -->
+  <path d="M137 154q72-3 110 32 27-38 112-46l-13 104-93 31-104-15Z" fill="#ffe1ad"/>
+  <path d="M130 158q75 1 117 28l5 90q-45-25-107-14Z" fill="#fffcef"/>
+  <path d="M247 186q51-32 120-39l-17 106q-55 1-98 23Z" fill="#fffcef"/>
+  <path d="M238 182l5 85 9 9-5-90Zm119-33-14 97 7 7 17-106Z" fill="url(#tone)" stroke="none"/>
+  <g transform="matrix(1 .14 .11 1 145 166)">
+    <path d="M0 2q44-2 88 4M1 20q41-3 87 4" stroke-width="1.5"/>
+    <text x="1" y="15" fill="#24221d" stroke="none" font-size="11" letter-spacing="-.55" font-weight="bold" font-family="Georgia,serif">The Friday Merge</text>
+    <path d="M3 26h44v32H3Z" fill="#ff883c"/>
+    <path d="m3 55 16-17 11 10 6-5 11 11v4H3Z" fill="#24221d"/>
+    <circle cx="35" cy="34" r="5" fill="#fffbea" stroke="none"/>
+    <use href="#rows" x="53" y="29"/>
+    <path d="M5 64h82M5 69h80M5 74h41" stroke-width="1.5"/>
+  </g>
+  <g transform="matrix(1 -.26 -.06 1 262 187)">
+    <path d="M0 0h83m-83 69h77" stroke-width="1.6"/>
+    <path d="M1 9h77M1 16h49" stroke-width="4"/>
+    <use href="#rows" x="1" y="25"/>
+    <path d="M44 25h37v26H44Z" fill="url(#tone)"/>
+    <path d="M49 37h27m-14-7v14" stroke="#ff6428" stroke-width="4"/>
+    <path d="M1 57h78M1 62h78" stroke-width="1.5"/>
+  </g>
+  <use href="#hand" transform="translate(130 203) rotate(-9)"/>
+  <use href="#hand" transform="translate(365 194) scale(-1 1) rotate(-8)"/>
+</svg>

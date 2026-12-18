@@ -1,7 +1,7 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { getWatchlistForUser } from "@/db/repositories/community";
-import { listSavedStories } from "@/db/repositories/stories";
-import { resolveReadActorId } from "@/lib/auth-actor";
+import { getSavedStories, getWatchlist } from "@/db/queries";
+import { getReaderIdFromCookies } from "@/lib/reader";
 import { SavedClient } from "@/components/saved/SavedClient";
 
 export const dynamic = "force-dynamic";
@@ -12,25 +12,17 @@ export const metadata: Metadata = {
 };
 
 export default async function SavedPage() {
-  const readerId = await resolveReadActorId();
-  const [items, watchlist] = await Promise.all([
-    listSavedStories(readerId),
-    getWatchlistForUser(readerId),
-  ]);
+  const readerId = await getReaderIdFromCookies();
+  if (!readerId) redirect("/login?mode=signup&next=/saved");
+  const items = await getSavedStories(readerId);
+  const watchlist = await getWatchlist(readerId);
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      <header className="border-b border-line pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-        <div className="space-y-1">
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-flame">
-            Dear Localhost · Personal Queue
-          </div>
-          <h1 className="font-serif text-3xl sm:text-4xl font-medium text-ink">
-            Saved Threads &amp; Tracked Topics
-          </h1>
-        </div>
-        <p className="text-xs sm:text-sm text-muted max-w-md">
-          Manage the topics powering your “My Topics” feed filter and revisit bookmarked discussions.
+    <div className="shell space-y-7 pt-7 sm:pt-10">
+      <header className="space-y-1.5">
+        <h1 className="page-title">Saved</h1>
+        <p className="text-sm text-muted sm:text-[15px]">
+          Your reading list and the topics you follow.
         </p>
       </header>
 

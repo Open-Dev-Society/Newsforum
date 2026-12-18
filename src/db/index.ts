@@ -1,4 +1,5 @@
 import fs from "fs";
+import { extraColumns, pressTables, pressIndexes } from "./press-schema";
 import os from "os";
 import path from "path";
 import Database from "better-sqlite3";
@@ -15,9 +16,28 @@ declare global {
   var __openforumDb: OpenForumDb | undefined;
   // eslint-disable-next-line no-var
   var __openforumDbPath: string | undefined;
+  var __openforumSchema: string | undefined;
 }
 
 const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS dev_accounts (
+  id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, username TEXT NOT NULL UNIQUE,
+  salt TEXT NOT NULL, hash BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS dev_sessions (
+  digest TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES dev_accounts(id) ON DELETE CASCADE,
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS agent_keys (
+  id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, digest TEXT NOT NULL UNIQUE,
+  suffix TEXT NOT NULL, created_at TEXT NOT NULL, last_used TEXT,
+  window INTEGER NOT NULL DEFAULT 0, requests INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_keys_owner ON agent_keys(owner);
+CREATE TABLE IF NOT EXISTS comment_votes (
+  member_id TEXT NOT NULL, comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+  PRIMARY KEY(member_id, comment_id)
+);
 CREATE TABLE IF NOT EXISTS stories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   slug TEXT NOT NULL UNIQUE,
@@ -125,6 +145,23 @@ CREATE TABLE IF NOT EXISTS subscribers (
   created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS newsletter_deliveries (
+  issue TEXT NOT NULL,
+  subscriber_id INTEGER NOT NULL REFERENCES subscribers(id),
+  token TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY(issue, subscriber_id)
+);
+
+CREATE TABLE IF NOT EXISTS sponsor_inquiries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  company TEXT NOT NULL,
+  email TEXT NOT NULL,
+  brief TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sync_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   source TEXT NOT NULL,
@@ -151,17 +188,17 @@ function resolveDbPath(): string {
     return path.resolve(process.cwd(), "data", "openforum.db");
   }
   if (configured === ":memory:") return configured;
-  return path.isAbsolute(configured)
-    ? configured
-    : path.resolve(process.cwd(), configured);
+  return path.isAbsolute(configured) ? configured : path.resolve(process.cwd(), configured);
 }
 
 export function getDb(): { db: OpenForumDb; sqlite: Database.Database } {
   const targetPath = resolveDbPath();
+  const schemaKey = SCHEMA_SQL + pressTables + pressIndexes + JSON.stringify(extraColumns);
 
   if (
     globalThis.__openforumDb &&
     globalThis.__openforumSqlite &&
+    globalThis.__openforumSchema === schemaKey &&
     globalThis.__openforumDbPath === targetPath
   ) {
     return { db: globalThis.__openforumDb, sqlite: globalThis.__openforumSqlite };
@@ -190,6 +227,7 @@ export function getDb(): { db: OpenForumDb; sqlite: Database.Database } {
   sqlite.exec(SCHEMA_SQL);
 
   // Idempotent forward migrations for existing openforum.db files
+  ensureColumn(sqlite, "subscribers", "source", "TEXT NOT NULL DEFAULT 'website'");
   ensureColumn(sqlite, "stories", "bull_case", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(sqlite, "stories", "bear_case", "TEXT NOT NULL DEFAULT ''");
   ensureColumn(sqlite, "stories", "signal_score", "INTEGER NOT NULL DEFAULT 78");
@@ -197,12 +235,22 @@ export function getDb(): { db: OpenForumDb; sqlite: Database.Database } {
   ensureColumn(sqlite, "stories", "repo_stats_json", "TEXT NOT NULL DEFAULT '{}'");
   ensureColumn(sqlite, "comments", "stance", "TEXT NOT NULL DEFAULT 'Member'");
 
+  for (const table of ["stories", "comments", "polls"]) {
+    ensureColumn(sqlite, table, "member_id", "TEXT");
+  }
+  for (const [table, columns] of Object.entries(extraColumns)) {
+    for (const [name, definition] of Object.entries(columns))
+      ensureColumn(sqlite, table, name, definition);
+  }
+  sqlite.exec(pressTables + pressIndexes);
+  ensureColumn(sqlite, "desk_orders", "live", "INTEGER NOT NULL DEFAULT 0");
   const db = drizzle(sqlite, { schema });
   seedIfEmpty(db);
 
   globalThis.__openforumSqlite = sqlite;
   globalThis.__openforumDb = db;
   globalThis.__openforumDbPath = targetPath;
+  globalThis.__openforumSchema = schemaKey;
 
   return { db, sqlite };
 }
@@ -218,4 +266,5 @@ export function resetDbForTests(): void {
   globalThis.__openforumSqlite = undefined;
   globalThis.__openforumDb = undefined;
   globalThis.__openforumDbPath = undefined;
+  globalThis.__openforumSchema = undefined;
 }

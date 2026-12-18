@@ -1,104 +1,160 @@
 "use client";
+import { rememberCampaign } from "@/lib/acquisition";
+import { SITE_CONFIG } from "@/lib/constants";
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
-import { AlertCircle, ArrowRight, CheckCircle2, Github, Mail } from "lucide-react";
-
-function GoogleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-      />
-    </svg>
-  );
-}
-
-function formatInitialAuthError(raw?: string): string {
-  if (!raw) return "";
-  if (raw === "auth_callback_unavailable" || raw === "auth_callback_error") {
-    return "Authentication callback could not be completed. Please try again.";
-  }
-  if (raw === "auth_exchange_failed") {
-    return "Your sign-in session expired or was cancelled. Please try again.";
-  }
-  if (/provider is not enabled|unsupported provider/i.test(raw)) {
-    return "Google OAuth provider is not enabled yet in Supabase Authentication settings. Use Email sign-up below or enable Google in Supabase.";
-  }
-  return raw;
-}
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Github,
+  Mail,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  LockKeyhole,
+  AtSign,
+} from "lucide-react";
 
 export function LoginClient({
+  better,
+  providers,
   configured,
+  local,
+  signup,
   nextPath,
-  initialMode = "signin",
   initialError,
 }: {
+  better: boolean;
+  providers: { google: boolean; github: boolean; magic: boolean };
   configured: boolean;
+  local: boolean;
+  signup: boolean;
   nextPath: string;
-  initialMode?: "signin" | "signup" | "magic";
   initialError?: string;
 }) {
-  const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup" | "magic">(initialMode);
+  const [mode, setMode] = useState<"signin" | "signup" | "magic">(signup ? "signup" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
-  const [busyProvider, setBusyProvider] = useState<"google" | "github" | "email" | null>(
-    null
-  );
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  React.useEffect(() => setReady(true), []);
+  const disabled = !ready || !configured || busy;
+  const guestPath = /^\/(admin|saved|login)(?:[/?#]|$)/.test(nextPath)
+    ? "/"
+    : nextPath.split("#")[0];
   const [message, setMessage] = useState("");
-  const [error, setError] = useState(() => formatInitialAuthError(initialError));
+  const [error, setError] = useState(
+    initialError ? "Authentication could not be completed. Please try again." : "",
+  );
 
-  const handleOAuth = async (provider: "google" | "github") => {
-    if (!configured || busyProvider) return;
+  async function authRequest(path: string, body: Record<string, unknown>) {
+    const response = await fetch("/api/auth/" + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, callbackURL: new URL(nextPath, location.origin).href }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result)
+      throw new Error(result?.message || "Couldn’t complete sign-in. Please try again.");
+    return result;
+  }
+
+  const handleOAuth = async (provider: "github" | "google") => {
+    if (!configured || busy) return;
     setError("");
-    setMessage("");
-    setBusyProvider(provider);
+    setBusy(true);
     try {
+      if (better) {
+        const result = await authRequest("sign-in/social", {
+          provider,
+          disableRedirect: true,
+          errorCallbackURL:
+            location.origin + "/login?error=oauth&next=" + encodeURIComponent(nextPath),
+        });
+        if (!result.url) throw new Error("The provider is unavailable.");
+        location.assign(result.url);
+        return;
+      }
       const supabase = createSupabaseBrowserClient();
       const callbackUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider,
-        options: {
-          redirectTo: callbackUrl,
-          ...(provider === "google"
-            ? { queryParams: { access_type: "offline", prompt: "select_account" } }
-            : {}),
-        },
+        options: { redirectTo: callbackUrl },
       });
       if (oauthErr) throw oauthErr;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "OAuth sign-in failed.";
-      setError(formatInitialAuthError(msg));
-      setBusyProvider(null);
+      setError(err instanceof Error ? err.message : "OAuth sign-in failed.");
+      setBusy(false);
     }
   };
 
+  async function completeSignup(signedIn: boolean) {
+    try {
+      const source =
+        rememberCampaign(new URLSearchParams(location.search)) ||
+        (nextPath.startsWith("/agents") ? "agents" : "account");
+      let ref = new URLSearchParams(location.search).get("ref");
+      try {
+        ref = sessionStorage.getItem("dispatch:referral") || ref;
+      } catch {}
+      const res = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, source, ref }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setError(
+        "Your account was created, but the newsletter signup failed. Try again on the newsletter page.",
+      );
+      setMessage(signedIn ? "You’re signed in." : "Check your email to confirm your account.");
+      return;
+    }
+    if (signedIn) location.replace(nextPath);
+    else setMessage("Check your email to confirm your account and continue.");
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!configured || busyProvider) return;
+    if (!configured || busy) return;
     setError("");
     setMessage("");
-    setBusyProvider("email");
+    setBusy(true);
 
     try {
+      if (better) {
+        if (mode === "magic") {
+          await authRequest("sign-in/magic-link", { email: email.trim() });
+          setMessage("Check your inbox for your one-time sign-in link.");
+        } else if (mode === "signup") {
+          const data = await authRequest("sign-up/email", {
+            email: email.trim(),
+            password,
+            name: username.trim().toLowerCase(),
+          });
+          await completeSignup(Boolean(data.token));
+        } else {
+          await authRequest("sign-in/email", { email: email.trim(), password });
+          location.replace(nextPath);
+        }
+        return;
+      }
+      if (local) {
+        const response = await fetch("/api/auth/local", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mode, username, email, password }),
+        });
+        if (!response.ok) throw new Error((await response.json()).error);
+        if (mode === "signup") await completeSignup(true);
+        else location.replace(nextPath);
+        return;
+      }
       const supabase = createSupabaseBrowserClient();
       if (mode === "magic") {
         const callbackUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
@@ -109,7 +165,10 @@ export function LoginClient({
         if (otpErr) throw otpErr;
         setMessage("Check your inbox for your one-click sign-in link.");
       } else if (mode === "signup") {
-        const cleanUser = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+        const cleanUser = username
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, "_");
         if (cleanUser.length < 3) {
           throw new Error("Username must be at least 3 letters, numbers, or underscores.");
         }
@@ -123,227 +182,247 @@ export function LoginClient({
           },
         });
         if (signUpErr) throw signUpErr;
-        if (data.session) {
-          router.push(nextPath);
-          router.refresh();
-          return;
-        }
-        setMessage("Account created. Check your email to confirm and sign in.");
+        await completeSignup(!!data.session);
       } else {
         const { error: signInErr } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
         if (signInErr) throw signInErr;
-        router.push(nextPath);
-        router.refresh();
+        location.replace(nextPath);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
-      setBusyProvider(null);
+      setBusy(false);
     }
   };
 
-  const isBusy = busyProvider !== null;
-
+  const [visible, setVisible] = useState(false);
+  const creating = mode === "signup";
+  const magic = mode === "magic";
+  function switchMode(value: typeof mode) {
+    setError("");
+    setMessage("");
+    setVisible(false);
+    setPassword("");
+    setMode(value);
+    const url = new URL(location.href);
+    url.searchParams.delete("error");
+    if (value === "signup") url.searchParams.set("mode", "signup");
+    else url.searchParams.delete("mode");
+    window.history.replaceState(null, "", url);
+  }
+  const title = magic ? "Check your inbox" : creating ? "Create your account" : "Welcome back";
+  const context = nextPath.startsWith("/agents")
+    ? "Manage API keys for your personal agent."
+    : nextPath.startsWith("/admin")
+      ? "Sign in with your publisher account."
+      : nextPath.startsWith("/saved")
+        ? "Pick up where you left off with your saved stories."
+        : null;
   return (
-    <div className="rounded-xl border border-line bg-surface p-6 sm:p-7 shadow-card space-y-6">
-      <div className="space-y-1.5">
-        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-flame">
-          Dear Localhost Community
-        </div>
-        <h1 className="font-serif text-3xl text-ink">
-          {mode === "signup" ? "Create your Dear Localhost account" : "Sign in to Dear Localhost"}
+    <>
+      <Link href={guestPath} className="auth-guest">
+        <ArrowLeft size={15} aria-hidden />
+        {message ? "Continue" : "Continue as a guest"}
+      </Link>
+      <div className="auth-form">
+        <h1>
+          {magic && !message ? "Email me a link" : title}
+          <span>.</span>
         </h1>
-        <p className="text-xs text-muted leading-relaxed">
-          Reading remains open to everyone. Sign up with Google or email to vote, comment,
-          bookmark threads, and build verified community reputation.
+        <p className="auth-subtitle">
+          {magic
+            ? "Use a one-time link to sign in without a password."
+            : context ||
+              (creating
+                ? "Join discussions, save stories and get The Friday Merge."
+                : "Sign in to save stories and join the conversation.")}
         </p>
-      </div>
-
-      {!configured && (
-        <div className="p-3.5 rounded-lg border border-line bg-surface-2 text-xs text-muted space-y-1">
-          <div className="font-semibold text-ink">Supabase Auth Not Connected Yet</div>
-          <p>
-            Configure <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-            <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in{" "}
-            <code className="font-mono text-[11px]">.env.local</code> to enable live sign-in.
+        {!configured && (
+          <p className="auth-notice">
+            Sign-in is unavailable on this server. You can still read the newsletter and browse
+            discussions.
           </p>
-        </div>
-      )}
-
-      {/* Social OAuth Options */}
-      <div className="space-y-2.5">
-        <button
-          type="button"
-          disabled={!configured || isBusy}
-          onClick={() => handleOAuth("google")}
-          className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-full border border-line bg-canvas text-ink text-xs font-semibold hover:border-line-strong hover:bg-surface-2 disabled:opacity-45 transition-colors shadow-wire"
-        >
-          <GoogleIcon />
-          <span>
-            {busyProvider === "google"
-              ? "Connecting to Google..."
-              : mode === "signup"
-                ? "Sign up with Google"
-                : "Continue with Google"}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          disabled={!configured || isBusy}
-          onClick={() => handleOAuth("github")}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-ink text-canvas text-xs font-semibold hover:opacity-90 disabled:opacity-45 transition-opacity"
-        >
-          <Github className="w-4 h-4" />
-          <span>
-            {busyProvider === "github"
-              ? "Connecting to GitHub..."
-              : mode === "signup"
-                ? "Sign up with GitHub"
-                : "Continue with GitHub"}
-          </span>
-        </button>
-      </div>
-
-      <div className="relative flex items-center justify-center">
-        <span className="border-t border-line w-full" />
-        <span className="px-3 bg-surface font-mono text-[10px] uppercase tracking-wider text-subtle shrink-0">
-          Or with email
-        </span>
-        <span className="border-t border-line w-full" />
-      </div>
-
-      {/* Mode Tabs */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-surface-2 border border-line">
-        {(
-          [
-            { key: "signin", label: "Sign in" },
-            { key: "signup", label: "Sign up" },
-            { key: "magic", label: "Magic link" },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            onClick={() => {
-              setMode(tab.key);
-              setError("");
-              setMessage("");
-            }}
-            className={cn(
-              "py-1.5 rounded-md text-xs font-medium transition-colors",
-              mode === tab.key
-                ? "bg-surface text-ink font-semibold shadow-wire"
-                : "text-muted hover:text-ink"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-3.5">
-        {mode === "signup" && (
-          <div className="space-y-1">
-            <label className="font-mono text-[10px] font-semibold uppercase tracking-wider text-subtle">
+        )}
+        {!magic &&
+          (providers.google ||
+            providers.github ||
+            local ||
+            process.env.NODE_ENV === "development") && (
+            <>
+              <div className="auth-social">
+                {(["google", "github"] as const).map((provider) => {
+                  const name = provider === "google" ? "Google" : "GitHub";
+                  if (!providers[provider] && process.env.NODE_ENV !== "development") return null;
+                  return (
+                    <button
+                      key={provider}
+                      type="button"
+                      className="auth-button auth-github"
+                      aria-label={"Continue with " + name}
+                      disabled={disabled || !providers[provider]}
+                      onClick={() => handleOAuth(provider)}
+                    >
+                      {provider === "github" ? (
+                        <Github size={19} />
+                      ) : (
+                        <svg aria-hidden viewBox="0 0 24 24" width="18" height="18">
+                          <path
+                            fill="#4285f4"
+                            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"
+                          />
+                          <path
+                            fill="#34a853"
+                            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.99.66-2.25 1.05-3.72 1.05-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"
+                          />
+                          <path
+                            fill="#fbbc05"
+                            d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.16a11 11 0 0 0 0 9.88Z"
+                          />
+                          <path
+                            fill="#ea4335"
+                            d="M12 5.37c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.84 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"
+                          />
+                        </svg>
+                      )}
+                      {name}
+                    </button>
+                  );
+                })}
+              </div>
+              {process.env.NODE_ENV === "development" &&
+                (!providers.google || !providers.github) && (
+                  <p className="auth-provider-note">
+                    Add provider credentials to enable social sign-in.
+                  </p>
+                )}
+              <div className="auth-or">or use email</div>
+            </>
+          )}
+        <form aria-busy={!ready || busy} onSubmit={handleSubmit}>
+          {creating && (
+            <label htmlFor="login-username">
               Username
+              <span className="auth-field">
+                <AtSign />
+                <input
+                  id="login-username"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  minLength={3}
+                  maxLength={24}
+                  pattern="[a-zA-Z0-9_]{3,24}"
+                  title="3–24 letters, numbers or underscores"
+                  placeholder="your_username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  disabled={disabled}
+                />
+              </span>
             </label>
-            <input
-              type="text"
-              required
-              minLength={3}
-              maxLength={24}
-              placeholder="priya_k"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-3 py-2 rounded-md bg-canvas border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
-            />
-          </div>
-        )}
-
-        <div className="space-y-1">
-          <label className="font-mono text-[10px] font-semibold uppercase tracking-wider text-subtle">
-            Email
+          )}
+          <label htmlFor="login-email">
+            Email address
+            <span className="auth-field">
+              <Mail />
+              <input
+                required
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={disabled}
+              />
+            </span>
           </label>
-          <input
-            type="email"
-            required
-            placeholder="you@domain.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2 rounded-md bg-canvas border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
-          />
+          {!magic && (
+            <div>
+              <label htmlFor="login-password">Password</label>
+              <div className="auth-field">
+                <LockKeyhole />
+                <input
+                  required
+                  minLength={8}
+                  id="login-password"
+                  type={visible ? "text" : "password"}
+                  autoComplete={creating ? "new-password" : "current-password"}
+                  placeholder={creating ? "At least 8 characters" : "Enter your password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={disabled}
+                />
+                <button
+                  className="icon-btn"
+                  disabled={disabled}
+                  type="button"
+                  onClick={() => setVisible(!visible)}
+                  aria-label={visible ? "Hide password" : "Show password"}
+                >
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+          )}
+          {creating && (
+            <p id="signup-newsletter">
+              Email signup includes {SITE_CONFIG.newsletterName} every Friday. Unsubscribe anytime.
+            </p>
+          )}
+          {error && (
+            <p className="auth-feedback text-delta-down" role="alert">
+              <AlertCircle />
+              {error}
+            </p>
+          )}
+          {message && (
+            <p className="auth-feedback text-delta-up" role="status">
+              <CheckCircle2 />
+              {message}
+            </p>
+          )}
+          <button
+            className="auth-button auth-submit"
+            type="submit"
+            aria-describedby={creating ? "signup-newsletter" : undefined}
+            disabled={disabled}
+          >
+            {busy
+              ? "Working…"
+              : magic
+                ? "Send magic link"
+                : creating
+                  ? "Create free account"
+                  : "Sign in"}
+            <ArrowRight size={17} />
+          </button>
+        </form>
+        {providers.magic && !creating && (
+          <button
+            className="auth-magic"
+            disabled={!ready || busy}
+            onClick={() => switchMode(magic ? "signin" : "magic")}
+          >
+            {magic ? "Sign in with a password" : "Email me a magic link"}
+          </button>
+        )}
+        <div className="auth-mode">
+          {creating ? "Already have an account?" : "New to Dear Localhost?"}{" "}
+          <button
+            disabled={!ready || busy}
+            onClick={() => switchMode(creating ? "signin" : "signup")}
+          >
+            {creating ? "Sign in" : "Sign up free"}
+          </button>
         </div>
-
-        {mode !== "magic" && (
-          <div className="space-y-1">
-            <label className="font-mono text-[10px] font-semibold uppercase tracking-wider text-subtle">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 rounded-md bg-canvas border border-line text-xs text-ink placeholder:text-subtle focus:outline-none focus:border-ink"
-            />
-          </div>
+        {local && (
+          <p className="auth-local">Local preview · Use a test email and a unique password.</p>
         )}
-
-        {error && (
-          <div className="flex items-start gap-2 rounded-md border border-red-500/25 bg-red-500/5 p-2.5 text-xs text-delta-down">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {message && (
-          <div className="flex items-start gap-2 rounded-md border border-emerald-500/25 bg-emerald-500/5 p-2.5 text-xs text-delta-up">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{message}</span>
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={!configured || isBusy}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-flame text-white text-xs font-semibold hover:opacity-95 disabled:opacity-45 transition-opacity"
-        >
-          {mode === "magic" && <Mail className="w-3.5 h-3.5" />}
-          <span>
-            {busyProvider === "email"
-              ? "Working..."
-              : mode === "magic"
-                ? "Send Magic Link"
-                : mode === "signup"
-                  ? "Create Account"
-                  : "Sign In"}
-          </span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      </form>
-
-      <div className="pt-2 border-t border-line flex items-center justify-between text-xs text-muted">
-        <Link href="/" className="hover:text-ink transition-colors">
-          ← Browse without signing in
-        </Link>
-        <button
-          type="button"
-          onClick={() => {
-            setMode((m) => (m === "signup" ? "signin" : "signup"));
-            setError("");
-            setMessage("");
-          }}
-          className="font-medium text-flame hover:underline"
-        >
-          {mode === "signup" ? "Have an account?" : "Need an account?"}
-        </button>
       </div>
-    </div>
+    </>
   );
 }

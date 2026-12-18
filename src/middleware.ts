@@ -1,16 +1,12 @@
+import { useBetterAuth } from "@/lib/auth/config";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
 export async function middleware(request: NextRequest) {
+  if (useBetterAuth()) return NextResponse.next();
   const { url, anonKey, configured } = getSupabasePublicConfig();
   if (!configured) {
-    return NextResponse.next({ request });
-  }
-
-  const cookies = request.cookies.getAll();
-  const hasAuthCookie = cookies.some((c) => c.name.startsWith("sb-"));
-  if (!hasAuthCookie) {
     return NextResponse.next({ request });
   }
 
@@ -19,13 +15,13 @@ export async function middleware(request: NextRequest) {
   const supabase = createServerClient(url, anonKey, {
     cookies: {
       getAll() {
-        return cookies;
+        return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
+          response.cookies.set(name, value, options),
         );
       },
     },

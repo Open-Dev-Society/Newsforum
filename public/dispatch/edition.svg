@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 324" fill="none">
+<defs>
+  <pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(27)"><circle cx="2" cy="2" r=".85" fill="#26221d"/></pattern>
+  <pattern id="fine" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0v4" stroke="#25221e" stroke-width="1.4"/></pattern>
+  <pattern id="paper" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="2" cy="1" r=".6" fill="#fffcdd"/></pattern>
+  <path id="star" d="M0-13Q1-2 11 0 1 2 0 14-2 2-11 0-2-2 0-13Z" fill="#24221f"/>
+  <g id="cloud" stroke-width="1.8" stroke="#25221d" fill="#fffbee"><path d="M0 0h125q-3-15-22-12C97-40 59-41 54-15q-21-15-32 7Q3-10 0 0Z"/><path d="M46-10q5-4 9-1m10-10q6-7 14-6" fill="none"/></g>
+  <g id="letter" stroke="#23211f" stroke-linejoin="round" stroke-width="3.1">
+    <rect width="134" height="86" rx="4" fill="#fffdf0"/>
+    <path d="m3 83 56-52q8-8 16 0l57 52Z" fill="#ffad77"/>
+    <path d="m3 83 56-52q8-8 16 0l57 52Z" stroke="none" fill="url(#dots)"/>
+    <path d="m2 3 58 49q7 6 14 0l58-49" fill="#fffbed"/>
+    <path d="m5 14 52 44q11 10 22 1l51-44-1-8-55 46q-7 5-14 0L4 7Z" stroke="none" fill="url(#fine)"/>
+  </g>
+</defs>
+<rect width="560" height="324" fill="#ffda76"/><rect width="560" height="324" fill="url(#paper)" opacity=".42"/>
+<g stroke="#24211e" stroke-linejoin="round" stroke-linecap="round">
+  <use href="#cloud" transform="translate(-25 140) scale(.94)"/><use href="#cloud" transform="translate(441 95) scale(1.12)"/>
+  <path d="M-5 265q76-61 202 3 98 51 242-10c54-23 99-20 130-11v85H-5Z" fill="#fff9e3" stroke-width="2.5"/>
+  <path d="M-5 265q76-61 202 3 98 51 242-10c54-23 99-20 130-11v85H-5Z" fill="url(#dots)" stroke="none"/>
+  <path d="M-4 296Q80 280 178 297c100 16 159-39 253-23s99 23 135 21v35H-5Z" fill="#fff9e6" stroke-width="2.5"/>
+  <g stroke-width="2">
+    <path d="m65 269-5-6m10 5 4-10m2 11 7-4M483 278l-4-8m9 7 2-11m4 12 7-6M17 308h39m13 0h7m64 9h50m272-6h75"/>
+    <path d="M51 187h39m-28 13h53m-69 0h5m33-27h46m308-38h41m8 0h10m-56 12h25"/>
+  </g>
+  <!-- timber post and support -->
+  <g stroke-width="3.5">
+    <path d="m312 192 42 5 2 138h-45Z" fill="#fff9e9"/><path d="m354 195 22-3 2 142h-22Z" fill="#ff7438"/>
+    <path d="m354 195 22-3 2 142h-22Z" fill="url(#fine)"/>
+    <path d="M235 206 311 295v-30l-44-59Z" fill="#fffbed"/>
+    <path d="m312 227 41-1 1 37-42-16Z" fill="#22211e"/>
+    <path d="M322 274v40m7-50v23m13-1v46m-66-87 26 29" stroke-width="1.8"/>
+    <path d="m220 207 164-22 37 20-140 33-61-16Z" fill="#fff9e6"/>
+    <path d="m281 224 140-30v14l-140 30Z" fill="url(#fine)"/>
+    <!-- curved roof, face and open door -->
+    <path d="M192 189v-75q0-34 34-41l119-21q67-9 73 54l3 88-133 29Z" fill="#ff7037"/>
+    <path d="M217 78q62-3 67 57l4 88 133-29-2-30-116 23-2-59q-6-46-47-56Z" fill="url(#dots)" stroke="none"/>
+    <path d="M191 195v-78q1-50 47-45 49 6 50 63v88Z" fill="#fff9e8"/>
+    <path d="M199 190v-71q0-43 38-39 42 6 43 54v78Z" fill="#282621"/>
+    <path d="m192 195-88 26q-20 6-4 12l91 28q10 3 22-3l75-35Z" fill="#ff7236"/>
+    <path d="m192 195-88 26q-20 6-4 12l91 28q10 3 22-3l75-35Z" fill="url(#dots)"/>
+    <path d="m193 204-76 23 82 24 66-28Z" fill="#fff9e8"/>
+    <path d="m199 262 1 9 17-7v-9Z" fill="#24221f"/>
+    <path d="m325 65 23-4q40-6 54 30m4 10 1 9M307 201l84-18m-76 24 48-10" stroke-width="2.2"/>
+    <!-- raised flag -->
+    <path d="m349 150-3-119 56-10 1 33-44 8 3 87Z" fill="#fff9e8"/>
+    <path d="m359 62-1-33 44-8 1 33Z" fill="#fc5521"/>
+    <circle cx="355" cy="149" r="14" fill="#ffdf91"/><circle cx="355" cy="149" r="4" fill="#24211e"/>
+  </g>
+  <use href="#letter" transform="translate(148 108) rotate(9) scale(.92)"/>
+  <use href="#letter" transform="translate(119 153) rotate(-9) scale(.99)"/>
+  <path d="m133 106-13-23m-1 35-26-9m52-12 1-14m281 108 27-11m-18 24 14 2" stroke-width="3.2"/>
+  <use href="#star" transform="translate(169 45) scale(.84)"/><use href="#star" transform="translate(470 218) scale(1.18)"/>
+  <use href="#star" transform="translate(46 219) scale(.8)"/><use href="#star" transform="translate(506 174) scale(.6)"/>
+  <use href="#star" transform="translate(261 29) scale(.56)"/><use href="#star" transform="translate(438 47) scale(.86)"/>
+</g>
+</svg>

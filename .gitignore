@@ -38,3 +38,19 @@ Thumbs.db
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Cloudflare Workers and private local bindings
+/.open-next/
+/.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Local editorial proofs, launch plans and deployment settings
+/src/newsletter/first-issue.ts
+/docs/launch/
+/docs/auth-kitbash.md
+/docs/issue-001-sources.md
+/public/dispatch/friday-merge-001.png
+/public/dispatch/skydive-timing.png
+/wrangler.json
+*.profraw

@@ -1,0 +1,656 @@
+/* Feed and discussion navigation */
+.section-masthead .shell {
+  padding-block: 24px;
+}
+.section-masthead h1 {
+  font-size: clamp(50px, 4.8vw, 64px);
+}
+.section-masthead img {
+  width: min(45%, 488px);
+}
+.desk-description {
+  @apply mt-1 text-[15px] leading-relaxed text-muted;
+}
+.section-masthead .community-controls {
+  @apply mt-3 gap-x-5;
+}
+.section-masthead .sync-status {
+  @apply gap-2.5;
+}
+.section-masthead .sync-status span:first-child {
+  @apply size-[7px];
+  box-shadow: 0 0 0 4px rgb(var(--rgb-delta-up) / 0.1);
+}
+.section-masthead .new-discussion {
+  @apply rounded-lg border-transparent bg-ink px-4 text-surface;
+}
+.poll-jump {
+  display: none;
+}
+.desk-toolbar {
+  @apply flex items-center justify-between gap-1 border-b border-line;
+}
+.desk-toolbar .feed-tab {
+  @apply gap-2;
+}
+.topic-rail {
+  @apply flex gap-2 overflow-x-auto border-b border-line py-4;
+}
+.topic-rail button {
+  @apply inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[13px] font-medium text-muted;
+}
+.topic-rail button:focus-visible {
+  outline-offset: -2px;
+}
+.topic-rail button[aria-pressed="true"] {
+  @apply bg-ink text-surface;
+}
+.feed-filters {
+  @apply space-y-3 border-b border-line py-4;
+}
+.feed-item {
+  @apply grid items-center gap-x-6 border-b border-line;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.feed-item .row-actions {
+  @apply col-start-1 mt-3 gap-x-5;
+}
+.feed-item .row-actions > * {
+  min-height: 32px;
+}
+.feed-item .row-actions button[aria-label="Quick read"] {
+  @apply gap-1.5;
+}
+.feed-item.compact-item {
+  @apply gap-0 py-4;
+  grid-template-columns: minmax(0, 1fr);
+}
+.feed-item.compact-item .row-actions {
+  margin-top: 4px;
+}
+.story-meta {
+  @apply mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted;
+}
+.topic-label {
+  @apply rounded-md px-2 py-0.5 text-[11px] font-medium;
+}
+.story-excerpt {
+  @apply mt-2 line-clamp-2 text-[15px] leading-relaxed tracking-[-.01em] text-muted;
+}
+.source-stat {
+  @apply mt-2 text-[13px] leading-relaxed text-subtle;
+  overflow-wrap: anywhere;
+}
+.feed-item .feed-cover {
+  grid-area: 1 / 2 / 3 / 3;
+  width: clamp(144px, 14vw, 176px);
+  max-width: none;
+}
+.feed-item:first-child .feed-cover {
+  width: clamp(164px, 19vw, 232px);
+}
+.feed-image {
+  width: 100%;
+  aspect-ratio: 1.45;
+}
+.feed-item:first-child .feed-image {
+  aspect-ratio: 1.37;
+}
+.feed-item:first-child .story-heading {
+  letter-spacing: -0.045em;
+}
+.more-stories {
+  @apply inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-line bg-surface text-sm font-semibold;
+}
+.mobile-letter {
+  display: none;
+}
+.forum-thread {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 15px;
+}
+.thread-person > span {
+  @apply size-10 text-[13px];
+}
+.thread-action {
+  @apply mt-3.5 flex items-center gap-2 text-[13px] font-medium text-muted;
+}
+.forum-thread .thread-title {
+  @apply mb-0 mt-2.5;
+  font-size: clamp(24px, 2.1vw, 29px);
+}
+#reader-polls {
+  scroll-margin-top: 12px;
+}
+#reader-polls .panel {
+  @apply rounded-2xl;
+}
+#reader-polls .panel .section-title {
+  @apply font-sans text-[12px] font-medium tracking-normal text-muted;
+}
+/* A compact version of the illustrated signup at the end of the homepage. */
+.weekly-signup {
+  background: #25231f;
+  color: #fff9eb;
+  border-color: #393731;
+  padding: 20px 22px 22px;
+}
+.weekly-signup::before {
+  content: none;
+}
+.weekly-title {
+  @apply flex items-center justify-between gap-1;
+}
+.weekly-title h2 {
+  @apply my-0;
+  font-size: clamp(24px, 2vw, 29px);
+}
+.weekly-title img {
+  width: 25%;
+  max-width: 75px;
+}
+.weekly-signup > div p {
+  margin-top: 8px;
+  color: #dfdbd2;
+}
+.weekly-signup .signup-field,
+.weekly-signup .signup-success {
+  color-scheme: light;
+  background: #fffdf9;
+  color: #4a4640;
+  border-color: transparent;
+}
+.weekly-signup .signup-field:focus-within {
+  box-shadow: 0 0 0 3px #ff9867;
+}
+.weekly-signup input {
+  color: #25231f;
+  font-size: 14px;
+}
+.weekly-signup input::placeholder {
+  color: #69665d;
+}
+.weekly-signup .signup-success svg {
+  color: #067455;
+}
+.weekly-signup > a {
+  color: #ffab7e;
+  margin-top: 14px;
+}
+.weekly-signup [role="alert"] {
+  color: #ffb892;
+}
+.weekly-signup :is(a, button):focus-visible {
+  outline-color: #ffab7e;
+}
+@media (hover: hover) {
+  .topic-rail button[aria-pressed="false"]:hover,
+  .more-stories:hover {
+    @apply bg-flame-soft text-flame;
+  }
+  .forum-thread:hover .thread-action {
+    @apply text-flame;
+  }
+  .weekly-signup > a:hover {
+    color: #fff9eb;
+  }
+}
+@media (max-width: 1110px) {
+  .topic-rail {
+    gap: 6px;
+  }
+  .topic-rail button {
+    padding-inline: 11px;
+  }
+  .weekly-signup {
+    padding: 16px;
+  }
+}
+@media (max-width: 959px) {
+  .feed-signup {
+    display: none;
+  }
+  .mobile-letter {
+    @apply block border-b border-line py-5;
+  }
+  .poll-jump {
+    @apply inline-flex items-center self-stretch text-[13px] font-medium;
+  }
+  .weekly-signup > a {
+    margin-top: 6px;
+  }
+  .weekly-signup input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 660px) {
+  .section-masthead .shell {
+    padding-block: 25px 15px;
+  }
+  .section-masthead h1 {
+    font-size: clamp(37px, 10vw, 46px);
+  }
+  .section-masthead img {
+    top: 18px;
+    width: min(50%, 208px);
+  }
+  .desk-description {
+    display: none;
+  }
+  .section-masthead .community-controls {
+    gap: 16px;
+    margin-top: 19px;
+  }
+  .section-masthead .archive-link {
+    font-size: 13px;
+  }
+  .section-masthead .new-discussion {
+    padding-inline: 11px;
+  }
+  .feed-layout,
+  .forum-layout {
+    padding-top: 3px;
+  }
+  .desk-toolbar .feed-tab {
+    gap: 5px;
+  }
+  .topic-rail {
+    padding-block: 12px;
+  }
+  .topic-rail button {
+    font-size: 12px;
+    min-height: 31px;
+  }
+  .feed-item {
+    column-gap: 14px;
+  }
+  .feed-item .row-actions {
+    grid-column: 1 / -1;
+    margin-top: 10px;
+    column-gap: 16px;
+    font-size: 12px;
+  }
+  .feed-item .feed-cover,
+  .feed-item:first-child .feed-cover {
+    width: min(25vw, 118px);
+    grid-area: 1 / 2;
+  }
+  .feed-item .feed-image,
+  .feed-item:first-child .feed-image {
+    aspect-ratio: 1;
+  }
+  .story-meta {
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  .source-stat {
+    font-size: 12px;
+  }
+  .story-excerpt {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .weekly-signup {
+    padding: 16px 18px 18px;
+  }
+  .weekly-title img {
+    width: 58px;
+  }
+  .weekly-signup > a {
+    position: static;
+    font-size: 12px;
+    margin-top: 11px;
+  }
+  .forum-thread {
+    display: block;
+    position: relative;
+    padding-block: 19px;
+  }
+  .thread-person {
+    position: absolute;
+    top: 18px;
+    left: 0;
+  }
+  .thread-person > span {
+    @apply size-7 text-[11px];
+  }
+  .thread-content .story-meta {
+    padding-left: 36px;
+    min-height: 26px;
+  }
+  .forum-thread .thread-title {
+    font-size: 23px;
+  }
+}
+@media (max-width: 374px) {
+  .section-masthead img {
+    width: 44%;
+  }
+  .section-masthead .community-controls {
+    gap: 12px;
+  }
+  .section-masthead .archive-link,
+  .poll-jump {
+    font-size: 12px;
+  }
+  .feed-item .row-actions {
+    column-gap: 12px;
+  }
+  .feed-item .row-actions button[aria-label="Quick read"] span {
+    display: none;
+  }
+  .weekly-signup {
+    padding-inline: 14px;
+  }
+  .weekly-title img {
+    width: 50px;
+  }
+  .weekly-title h2 {
+    font-size: 23px;
+  }
+}
+
+/* Article and conversation pages */
+.reader-nav,
+.reader-nav > a,
+.reader-meta,
+.reader-author,
+.reader-actions,
+.reader-actions a,
+.source-button,
+.source-more {
+  @apply flex flex-wrap items-center gap-2;
+}
+.reader-nav {
+  @apply justify-between py-6 text-sm font-medium text-muted;
+}
+.reader-nav a:hover,
+.reader-nav button:hover,
+.reader-actions a:not(.source-button):hover {
+  color: var(--accent);
+}
+.reader-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 76px);
+  padding-block: 12px clamp(36px, 4vw, 56px);
+}
+.reader-lead.no-cover {
+  display: block;
+  max-width: 850px;
+}
+.reader-hero .reader-cover,
+.reader-hero .post-cover {
+  @apply rounded-2xl;
+  width: 100%;
+  aspect-ratio: 1.72;
+  object-fit: cover;
+}
+.reader-meta {
+  @apply text-[13px] font-medium text-muted;
+}
+.reader-heading h1 {
+  @apply font-serif font-semibold tracking-[-.05em];
+  margin-block: 21px 13px;
+  font-size: clamp(38px, 4.35vw, 59px);
+  line-height: 1.03;
+  text-wrap: balance;
+}
+.reader-deck {
+  @apply text-muted;
+  font-size: clamp(16px, 1.45vw, 18px);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.source-activity {
+  @apply mt-3 text-[15px] text-muted;
+}
+.reader-author {
+  @apply mt-5 gap-x-2.5 text-[13px] text-muted;
+  overflow-wrap: anywhere;
+}
+.reader-author strong {
+  @apply font-semibold text-ink;
+}
+.reader-actions {
+  @apply mt-6 gap-x-5 gap-y-3 text-sm font-medium;
+}
+.reader-actions a {
+  min-height: 40px;
+}
+.source-button {
+  @apply w-fit rounded-lg bg-ink px-4 py-2.5 text-sm font-semibold text-surface;
+}
+.reader-grid {
+  @apply grid items-start;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 31%);
+  gap: clamp(44px, 6vw, 96px);
+  padding-top: clamp(32px, 3.6vw, 54px);
+}
+.reader-grid > article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reader-grid > aside {
+  @apply min-w-0 space-y-8;
+}
+.reader-grid aside h2:not(.weekly-title h2) {
+  @apply mb-4 font-serif text-[26px] font-semibold leading-tight tracking-[-.04em];
+}
+.reader-prose {
+  @apply mb-7 space-y-5;
+  font-size: clamp(17px, 1.4vw, 18px);
+  line-height: 1.8;
+  letter-spacing: -0.01em;
+}
+.reader-prose h2,
+#forum .discussion-heading {
+  @apply font-serif font-semibold leading-[1.13] tracking-[-.04em];
+  font-size: clamp(28px, 2.6vw, 36px);
+  text-wrap: pretty;
+}
+.reader-prose > h2 {
+  font-size: clamp(25px, 2.3vw, 32px);
+}
+.reader-prose .section-link {
+  font-size: inherit;
+}
+.source-more {
+  @apply w-fit text-[15px] font-medium text-flame;
+}
+.source-outline {
+  @apply rounded-xl border border-line px-5 py-3 text-sm text-muted;
+}
+.source-outline summary {
+  @apply cursor-pointer font-medium text-ink;
+}
+.source-outline ul,
+.story-points ol {
+  @apply mt-4 list-inside space-y-2;
+}
+.source-outline ul {
+  list-style: disc inside;
+}
+.story-points {
+  @apply border-l-2 border-flame pl-6;
+}
+.story-points ol {
+  list-style: decimal inside;
+}
+.related-stories > a {
+  @apply flex items-center justify-between gap-4 border-t border-line py-4;
+}
+.related-stories h3 {
+  @apply line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-.02em];
+}
+.related-stories .story-meta {
+  margin-bottom: 6px;
+}
+.source-details {
+  @apply space-y-4;
+}
+.reader-thread .reader-grid {
+  padding-top: 12px;
+}
+.reader-thread .reader-heading {
+  @apply mb-6 border-b border-line pb-6;
+}
+.reader-thread .reader-heading h1 {
+  font-size: clamp(34px, 4vw, 53px);
+}
+.reader-thread .byline,
+.reader-heading .byline {
+  @apply justify-start text-flame;
+}
+.blog-copy > section {
+  @apply space-y-4 pb-4;
+}
+.blog-copy .section-link {
+  font-size: 14px;
+}
+.blog-sidebar {
+  position: sticky;
+  top: 104px;
+}
+.blog-sidebar nav a {
+  @apply flex items-baseline gap-3 border-t border-line py-3 text-sm font-medium text-muted;
+}
+.blog-sidebar nav a span,
+.next-article span {
+  @apply font-mono text-xs uppercase tracking-wider text-flame;
+}
+.next-article {
+  @apply block rounded-xl border border-line p-6;
+  background: var(--paper);
+}
+.next-article span {
+  @apply mb-3 flex items-center gap-2;
+}
+.next-article h2 {
+  font-size: clamp(24px, 2.1vw, 29px);
+}
+#forum {
+  @apply mt-9 border-t border-line pt-7;
+}
+#forum .discussion-tools {
+  @apply space-y-4;
+}
+#forum .join-thread {
+  @apply flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line p-5;
+  background: var(--paper);
+}
+#forum .discussion-views {
+  @apply rounded-xl border border-line px-4 py-3;
+}
+.discussion-views summary {
+  @apply cursor-pointer text-sm font-medium text-muted;
+}
+.reaction-strip {
+  @apply flex flex-wrap items-center gap-2;
+}
+.reaction-strip button {
+  min-height: 35px;
+}
+@media (hover: hover) {
+  .blog-sidebar nav a:hover,
+  .related-stories a:hover h3,
+  .next-article:hover h2 {
+    color: var(--accent);
+  }
+  .source-button:hover {
+    opacity: 0.85;
+  }
+}
+@media (max-width: 959px) {
+  .reader-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 784px;
+    gap: 28px;
+  }
+  .reader-lead {
+    gap: 24px;
+  }
+  .reader-cover {
+    min-height: 220px;
+  }
+  .blog-sidebar {
+    position: static;
+  }
+  .blog-sidebar nav {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .reader-lead {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 4px 25px;
+  }
+  .reader-heading h1 {
+    margin-block: 16px 12px;
+    font-size: clamp(33px, 8.5vw, 46px);
+  }
+  .reader-cover {
+    min-height: 0;
+  }
+  .reader-nav {
+    padding-block: 20px;
+  }
+  .reader-grid {
+    padding-top: 26px;
+  }
+  .reader-author {
+    margin-top: 15px;
+    font-size: 12px;
+    column-gap: 7px;
+  }
+  .reader-actions {
+    margin-top: 16px;
+    column-gap: 14px;
+    font-size: 13px;
+  }
+  .reader-actions .source-button {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  .reader-prose {
+    line-height: 1.72;
+  }
+  .reader-hero .shell,
+  .reader-grid {
+    max-width: 600px;
+  }
+}
+
+.reader-heading {
+  container-type: inline-size;
+}
+.reader-heading .long-identifier {
+  font-size: clamp(26px, 8.4cqi, 54px);
+  text-wrap: pretty;
+}
+@media (max-width: 660px) {
+  .topic-rail {
+    mask-image: linear-gradient(to left, transparent, black 14px);
+    padding-right: 14px;
+  }
+  .topic-rail button {
+    scroll-margin-right: 16px;
+  }
+  .section-masthead .community-controls {
+    column-gap: 14px;
+  }
+}
+@media (max-width: 374px) {
+  .section-masthead .community-controls {
+    column-gap: 12px;
+  }
+  .reader-actions {
+    font-size: 12px;
+    column-gap: 10px;
+  }
+  .reader-actions .source-button {
+    padding-inline: 10px;
+  }
+}

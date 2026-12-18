@@ -1,6 +1,7 @@
 import { integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const stories = sqliteTable("stories", {
+  memberId: text("member_id"),
   id: integer("id").primaryKey({ autoIncrement: true }),
   slug: text("slug").notNull().unique(),
   title: text("title").notNull(),
@@ -44,6 +45,7 @@ export const marketSnapshots = sqliteTable("market_snapshots", {
 });
 
 export const polls = sqliteTable("polls", {
+  memberId: text("member_id"),
   id: integer("id").primaryKey({ autoIncrement: true }),
   question: text("question").notNull(),
   category: text("category").notNull().default("Tech"),
@@ -65,10 +67,11 @@ export const pollVotes = sqliteTable(
   },
   (table) => ({
     uniquePollVote: uniqueIndex("idx_poll_votes_unique").on(table.readerId, table.pollId),
-  })
+  }),
 );
 
 export const comments = sqliteTable("comments", {
+  memberId: text("member_id"),
   id: integer("id").primaryKey({ autoIncrement: true }),
   storyId: integer("story_id")
     .notNull()
@@ -97,9 +100,9 @@ export const storyReactions = sqliteTable(
     uniqueReaction: uniqueIndex("idx_story_reactions_unique").on(
       table.readerId,
       table.storyId,
-      table.reaction
+      table.reaction,
     ),
-  })
+  }),
 );
 
 export const bookmarks = sqliteTable(
@@ -114,7 +117,7 @@ export const bookmarks = sqliteTable(
   },
   (table) => ({
     uniqueBookmark: uniqueIndex("idx_bookmarks_unique").on(table.readerId, table.storyId),
-  })
+  }),
 );
 
 export const watchlists = sqliteTable("watchlists", {
@@ -128,8 +131,17 @@ export const watchlists = sqliteTable("watchlists", {
 export const subscribers = sqliteTable("subscribers", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   email: text("email").notNull().unique(),
+  source: text("source").notNull().default("website"),
   topicsJson: text("topics_json").notNull().default('["AI","Tech","Markets"]'),
   status: text("status").notNull().default("active"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const sponsorInquiries = sqliteTable("sponsor_inquiries", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  company: text("company").notNull(),
+  email: text("email").notNull(),
+  brief: text("brief").notNull(),
   createdAt: text("created_at").notNull(),
 });
 

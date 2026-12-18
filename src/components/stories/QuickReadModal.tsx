@@ -1,12 +1,12 @@
 "use client";
+import { Dialog } from "@/components/layout/Dialog";
 
-import React, { useEffect } from "react";
+import React from "react";
 import Link from "next/link";
-import { CATEGORY_STYLE, SCIENCE_DISCIPLINE_META } from "@/lib/constants";
-import { resolveStoryScienceDiscipline } from "@/lib/science-discipline";
+import { CATEGORY_STYLE } from "@/lib/constants";
 import { formatRelativeTime } from "@/lib/utils";
 import type { StoryRecord } from "@/types";
-import { StoryImage } from "@/components/feed/StoryImage";
+import { StoryCover } from "@/components/feed/StoryCover";
 import { StoryReactionBar } from "@/components/stories/StoryReactionBar";
 import { ArrowRight, ExternalLink, GitBranch, MessageSquare, X } from "lucide-react";
 
@@ -16,47 +16,20 @@ interface QuickReadModalProps {
 }
 
 export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    if (story) window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [story, onClose]);
-
   if (!story) return null;
   const catStyle = CATEGORY_STYLE[story.category];
-  const discipline = resolveStoryScienceDiscipline(story);
-  const discMeta = discipline ? SCIENCE_DISCIPLINE_META[discipline] : null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Thread Brief Reader"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-lg border border-line bg-surface shadow-sheet overflow-hidden max-h-[88vh] flex flex-col"
-      >
+    <Dialog label="Quick read" onClose={onClose}>
+      <div className="w-full max-w-2xl panel shadow-sheet overflow-hidden max-h-[88vh] flex flex-col">
         <div className="px-5 py-3.5 border-b border-line bg-surface-2 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-mono text-[11px]">
+          <div className="flex items-center gap-2 text-[11px]">
             <span
               className="px-2 py-0.5 rounded font-semibold uppercase"
               style={{ backgroundColor: catStyle.softBg, color: catStyle.accent }}
             >
               {story.category}
             </span>
-            {discMeta && (
-              <span
-                className="px-2 py-0.5 rounded font-semibold uppercase"
-                style={{ backgroundColor: discMeta.softBg, color: discMeta.accent }}
-              >
-                {discMeta.label}
-              </span>
-            )}
             <span className="text-muted">{story.sourceName}</span>
             <span className="text-subtle">·</span>
             <span className="text-subtle">{formatRelativeTime(story.publishedAt)}</span>
@@ -72,19 +45,13 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
         </div>
 
         <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
-          {story.imageUrl && (
-            <StoryImage
-              src={story.imageUrl}
-              alt={story.title}
-              className="h-44 w-full"
-            />
-          )}
+          {story.imageUrl && <StoryCover story={story} className="aspect-[2.5] w-full" />}
 
-          <h2 className="font-serif text-2xl sm:text-3xl text-ink leading-[1.15]">
+          <h2 className="font-serif font-semibold tracking-[-.04em] text-3xl sm:text-4xl text-ink leading-[1.12]">
             {story.title}
           </h2>
 
-          <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
             <span>by {story.author}</span>
             <span>·</span>
             <span>{story.domain}</span>
@@ -116,15 +83,6 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
                 <span className="text-ink font-semibold">arXiv:{story.repoStats.paperId}</span>
               </>
             )}
-            {typeof story.repoStats?.citedByCount === "number" &&
-              story.repoStats.citedByCount > 0 && (
-                <>
-                  <span>·</span>
-                  <span className="text-ink font-semibold">
-                    {story.repoStats.citedByCount.toLocaleString()} citations
-                  </span>
-                </>
-              )}
           </div>
 
           <p className="text-sm sm:text-base text-muted leading-relaxed">{story.summary}</p>
@@ -139,7 +97,7 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
                   !p.startsWith("Indexed live from ") &&
                   !p.startsWith("Bull Case:") &&
                   !p.startsWith("Bear Case:") &&
-                  !p.startsWith("Source:")
+                  !p.startsWith("Source:"),
               )
               .slice(0, 3)
               .map((para, i) => (
@@ -171,21 +129,25 @@ export function QuickReadModal({ story, onClose }: QuickReadModalProps) {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-ink"
           >
-            <span>Original Source ({story.domain})</span>
+            <span>
+              {story.sourceUrl.startsWith("/")
+                ? "Read the full post"
+                : "Original source (" + story.domain + ")"}
+            </span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
 
           <Link
             href={`/story/${story.slug}#forum`}
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-ink text-canvas text-xs font-semibold hover:opacity-90"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-flame text-white text-xs font-semibold hover:opacity-90"
           >
             <MessageSquare className="w-3.5 h-3.5" />
-            <span>Open Thread ({story.commentCount})</span>
+            <span>Discussion ({story.commentCount})</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

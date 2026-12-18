@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
-import { getLastSyncMetadata } from "@/db/repositories/community";
-import { listMarketSnapshots } from "@/db/repositories/markets";
-import { listStories } from "@/db/repositories/stories";
-import { resolveReadActorId } from "@/lib/auth-actor";
-import { internalError } from "@/lib/api-utils";
 import { syncLiveEverything, syncLiveIfStale } from "@/lib/live-sync";
+import { getFeedHeadlines, getLastSyncInfo, getMarketSnapshots, getStories } from "@/db/queries";
+import { internalError } from "@/lib/api-utils";
+import { getReaderIdFromCookies } from "@/lib/reader";
 
 export const dynamic = "force-dynamic";
 
@@ -22,17 +20,20 @@ export async function GET(request: Request) {
     };
 
     if (auto) {
-      staleRes = await syncLiveIfStale(60_000);
+      staleRes = await syncLiveIfStale(120_000);
     }
 
-    const readerId = await resolveReadActorId();
-    const [info, markets, stories] = await Promise.all([
-      getLastSyncMetadata(),
-      listMarketSnapshots(),
+    if (searchParams.get("preview") === "1") {
+      return NextResponse.json({ headlines: await getFeedHeadlines() });
+    }
+
+    const info = await getLastSyncInfo();
+    const markets = await getMarketSnapshots();
+    const readerId = await getReaderIdFromCookies();
+    const stories =
       staleRes.triggered || includeFeed
-        ? listStories({ sort: "trending", limit: 350, readerId })
-        : Promise.resolve(undefined),
-    ]);
+        ? await getStories({ sort: "trending", limit: 80, readerId })
+        : undefined;
 
     return NextResponse.json({
       ok: true,
@@ -51,11 +52,9 @@ export async function GET(request: Request) {
 export async function POST() {
   try {
     const result = await syncLiveEverything();
-    const readerId = await resolveReadActorId();
-    const [stories, markets] = await Promise.all([
-      listStories({ sort: "trending", limit: 350, readerId }),
-      listMarketSnapshots(),
-    ]);
+    const readerId = await getReaderIdFromCookies();
+    const stories = await getStories({ sort: "trending", limit: 80, readerId });
+    const markets = await getMarketSnapshots();
 
     return NextResponse.json({
       ok: true,

@@ -1,37 +1,7 @@
+import { community } from "@/db/community";
 import { CATEGORY_STYLE } from "@/lib/constants";
-import { extractDomain, isSafeHttpUrl, slugify } from "@/lib/utils";
-import {
-  getLastSyncMetadata,
-  recordSyncRun,
-} from "@/db/repositories/community";
-import {
-  getMarketMetaBySymbol,
-  listMarketSnapshots,
-  updateMarketQuoteById,
-} from "@/db/repositories/markets";
-import {
-  findStoryBySlug,
-  getExistingSyncStoryIndex,
-  insertSyncedStory,
-  recomputeAllHotScores,
-  refreshSyncedStorySnapshot,
-} from "@/db/repositories/stories";
-import { inferScienceDiscipline } from "@/lib/science-discipline";
-import {
-  fetchArxivScienceStories,
-  fetchNatureScienceStories,
-  fetchOpenAlexScienceStories,
-  fetchPhysOrgStories,
-  fetchQuantaStories,
-} from "@/lib/science-sync";
-import type {
-  CoverVariant,
-  NormalizedLiveStory,
-  RepoStats,
-  StoryCategory,
-  StoryRecord,
-} from "@/types";
-export type { NormalizedLiveStory } from "@/types";
+import { extractDomain, isSafeHttpUrl, parseJson, slugify } from "@/lib/utils";
+import type { CoverVariant, RepoStats, StoryCategory } from "@/types";
 
 const COVER_ROTATION: CoverVariant[] = [
   "neural-orb",
@@ -60,36 +30,32 @@ export function classifyStoryCategory(title: string, tags: string[] = []): Story
   const hay = `${title} ${tags.join(" ")}`.toLowerCase();
   if (
     /\b(ai|llm|gpt|claude|gemini|model|inference|neural|agent|transformer|openai|anthropic|gpu|cuda)\b/.test(
-      hay
+      hay,
     )
   ) {
     return "AI";
   }
   if (
     /\b(stock|market|crypto|bitcoin|btc|eth|solana|fed|capex|ipo|valuation|treasury|yield|nvidia|earnings|sec)\b/.test(
-      hay
+      hay,
     )
   ) {
     return "Markets";
   }
   if (
-    /\b(startup|founder|yc|seed|series a|funding|vc|launch|acquisition|revenue|arr)\b/.test(
-      hay
-    )
+    /\b(startup|founder|yc|seed|series a|funding|vc|launch|acquisition|revenue|arr)\b/.test(hay)
   ) {
     return "Startups";
   }
   if (
     /\b(rust|zig|typescript|react|next\.js|python|linux|kernel|sqlite|postgres|compiler|git|docker|wasm|open source|cli|repo)\b/.test(
-      hay
+      hay,
     )
   ) {
     return "Dev";
   }
   if (
-    /\b(quantum|battery|fusion|space|rocket|orbit|physics|biotech|crispr|energy|solar)\b/.test(
-      hay
-    )
+    /\b(quantum|battery|fusion|space|rocket|orbit|physics|biotech|crispr|energy|solar)\b/.test(hay)
   ) {
     return "Science";
   }
@@ -102,7 +68,7 @@ function buildIntelligenceProfile(
   sourceName: string,
   category: StoryCategory,
   repoStats: RepoStats,
-  upvotes: number
+  upvotes: number,
 ): {
   bullets: string[];
   whyItMatters: string;
@@ -110,39 +76,38 @@ function buildIntelligenceProfile(
   bearCase: string;
   signalScore: number;
 } {
-  const cleanSummary =
-    summary || `${title} is gaining live velocity across ${category} teams.`;
+  const cleanSummary = summary || `${title} is gaining live velocity across ${category} teams.`;
 
   const statsLine = repoStats.stars
     ? `Live GitHub velocity: ${repoStats.stars.toLocaleString()} stars (${repoStats.language || "Multi-language"}).`
     : repoStats.hnScore
-    ? `Ranked on Hacker News with ${repoStats.hnScore} points and ${repoStats.hnComments ?? 0} community replies.`
-    : repoStats.lobstersScore
-    ? `Discussed on Lobsters with ${repoStats.lobstersScore} points and ${repoStats.lobstersComments ?? 0} replies.`
-    : typeof repoStats.citedByCount === "number"
-    ? `Peer-reviewed publication indexed on OpenAlex with ${repoStats.citedByCount.toLocaleString()} citations.`
-    : repoStats.paperId && sourceName === "arXiv"
-    ? `Research preprint arXiv:${repoStats.paperId}${repoStats.scienceDiscipline ? ` (${repoStats.scienceDiscipline})` : ""}.`
-    : repoStats.paperId
-    ? `Indexed on Hugging Face Daily Papers (arXiv:${repoStats.paperId})${repoStats.hfUpvotes ? ` with ${repoStats.hfUpvotes} upvotes` : ""}.`
-    : `Surfaced live via ${sourceName} in ${CATEGORY_STYLE[category].label}.`;
+      ? `Ranked on Hacker News with ${repoStats.hnScore} points and ${repoStats.hnComments ?? 0} community replies.`
+      : repoStats.lobstersScore
+        ? `Discussed on Lobsters with ${repoStats.lobstersScore} points and ${repoStats.lobstersComments ?? 0} replies.`
+        : repoStats.paperId
+          ? `Indexed on Hugging Face Daily Papers (arXiv:${repoStats.paperId})${repoStats.hfUpvotes ? ` with ${repoStats.hfUpvotes} upvotes` : ""}.`
+          : `Surfaced live via ${sourceName} in ${CATEGORY_STYLE[category].label}.`;
 
   const bullByCategory: Record<StoryCategory, string> = {
     AI: "Compresses inference cost or local latency enough to unlock workflows previously blocked by API pricing.",
     Tech: "Removes systemic hardware or platform bottlenecks across production infrastructure.",
     Markets: "Signals real capital allocation shifting ahead of mainstream consensus coverage.",
-    Startups: "Demonstrates smaller, high-agency engineering teams out-shipping bloated incumbents.",
+    Startups:
+      "Demonstrates smaller, high-agency engineering teams out-shipping bloated incumbents.",
     Dev: "Zero-lock-in primitive that simplifies real stack complexity and cuts operational overhead.",
-    Science: "Bridges lab benchmarks toward reproducible commercial manufacturing or compute density.",
+    Science:
+      "Bridges lab benchmarks toward reproducible commercial manufacturing or compute density.",
   };
 
   const bearByCategory: Record<StoryCategory, string> = {
     AI: "Benchmark gains often narrow sharply on messy production data; watch eval methodology.",
     Tech: "Integration friction and backward-compatibility costs frequently delay enterprise migration.",
     Markets: "Momentum can outrun near-term cash-flow realization if macro liquidity tightens.",
-    Startups: "Early viral distribution does not guarantee defensible retention once incumbents copy the UI.",
+    Startups:
+      "Early viral distribution does not guarantee defensible retention once incumbents copy the UI.",
     Dev: "Early open-source hype can mask sharp operational edges or breaking API churn.",
-    Science: "Pilot-line chemistry or physics breakthroughs routinely take years to hit commercial yield.",
+    Science:
+      "Pilot-line chemistry or physics breakthroughs routinely take years to hit commercial yield.",
   };
 
   const scoreBase = repoStats.stars
@@ -150,10 +115,7 @@ function buildIntelligenceProfile(
     : Math.min(95, 70 + Math.floor(Math.log10(Math.max(10, upvotes)) * 8));
 
   return {
-    bullets: [
-      cleanSummary.slice(0, 155) + (cleanSummary.length > 155 ? "..." : ""),
-      statsLine,
-    ],
+    bullets: [cleanSummary.slice(0, 155) + (cleanSummary.length > 155 ? "..." : ""), statsLine],
     whyItMatters: statsLine,
     bullCase: bullByCategory[category],
     bearCase: bearByCategory[category],
@@ -161,14 +123,28 @@ function buildIntelligenceProfile(
   };
 }
 
+export interface NormalizedLiveStory {
+  title: string;
+  summary: string;
+  sourceName: string;
+  sourceUrl: string;
+  author: string;
+  category: StoryCategory;
+  upvotes: number;
+  repoStats: RepoStats;
+  publishedAt: string;
+  bullets?: string[];
+  bodyText?: string;
+}
+
 export async function fetchHackerNewsStories(
   fetchFn: typeof fetch = fetch,
-  limit = 8
+  limit = 8,
 ): Promise<NormalizedLiveStory[]> {
-  const idsRes = await fetchFn(
-    "https://hacker-news.firebaseio.com/v0/topstories.json",
-    { signal: AbortSignal.timeout(5000), cache: "no-store" }
-  );
+  const idsRes = await fetchFn("https://hacker-news.firebaseio.com/v0/topstories.json", {
+    signal: AbortSignal.timeout(5000),
+    cache: "no-store",
+  });
   if (!idsRes.ok) throw new Error(`HN status ${idsRes.status}`);
   const ids = (await idsRes.json()) as number[];
   const topIds = ids.slice(0, Math.min(limit * 2, 20));
@@ -176,10 +152,10 @@ export async function fetchHackerNewsStories(
   const items = await Promise.all(
     topIds.map(async (id) => {
       try {
-        const res = await fetchFn(
-          `https://hacker-news.firebaseio.com/v0/item/${id}.json`,
-          { signal: AbortSignal.timeout(4000), cache: "no-store" }
-        );
+        const res = await fetchFn(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, {
+          signal: AbortSignal.timeout(4000),
+          cache: "no-store",
+        });
         if (!res.ok) return null;
         return (await res.json()) as {
           id: number;
@@ -195,7 +171,7 @@ export async function fetchHackerNewsStories(
       } catch {
         return null;
       }
-    })
+    }),
   );
 
   const out: NormalizedLiveStory[] = [];
@@ -223,9 +199,7 @@ export async function fetchHackerNewsStories(
         hnScore,
         hnComments,
       },
-      publishedAt: item.time
-        ? new Date(item.time * 1000).toISOString()
-        : new Date().toISOString(),
+      publishedAt: item.time ? new Date(item.time * 1000).toISOString() : new Date().toISOString(),
     });
     if (out.length >= limit) break;
   }
@@ -250,12 +224,7 @@ export function extractOgImageFromHtml(html: string, baseUrl: string): string | 
       continue;
     }
     const contentMatch = tag.match(/content=["']([^"']+)["']/i);
-    if (contentMatch?.[1]) {
-      const decoded = contentMatch[1]
-        .trim()
-        .replace(/&amp;|&#38;|&#x26;/gi, "&");
-      candidates.push(decoded);
-    }
+    if (contentMatch?.[1]) candidates.push(contentMatch[1].trim());
   }
 
   for (const raw of candidates) {
@@ -274,15 +243,11 @@ export function extractOgImageFromHtml(html: string, baseUrl: string): string | 
 
 async function fetchArticleOgImage(
   url: string,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
 ): Promise<string | undefined> {
   try {
     const host = new URL(url).hostname.toLowerCase();
-    if (
-      host === "news.ycombinator.com" ||
-      host === "lobste.rs" ||
-      host === "example.org"
-    ) {
+    if (host === "news.ycombinator.com" || host === "lobste.rs" || host === "example.org") {
       return undefined;
     }
     const res = await fetchFn(url, {
@@ -305,7 +270,7 @@ async function fetchArticleOgImage(
 
 export async function fetchGitHubTrendingRepos(
   fetchFn: typeof fetch = fetch,
-  limit = 5
+  limit = 5,
 ): Promise<NormalizedLiveStory[]> {
   const since = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
   const url = `https://api.github.com/search/repositories?q=stars:>80+pushed:>${since}&sort=stars&order=desc&per_page=${limit}`;
@@ -357,7 +322,7 @@ export async function fetchGitHubTrendingRepos(
       sourceUrl: repo.html_url,
       author: repo.owner?.login || "Open Source",
       category: classifyStoryCategory(title, [language, ...(repo.topics ?? [])]),
-      upvotes: Math.max(28, Math.min(180, Math.round(Math.log10(Math.max(100, stars)) * 30))),
+      upvotes: Math.max(25, Math.min(950, Math.round(stars / 25))),
       repoStats: {
         stars,
         forks,
@@ -372,7 +337,7 @@ export async function fetchGitHubTrendingRepos(
 
 export async function fetchDevToStories(
   fetchFn: typeof fetch = fetch,
-  limit = 5
+  limit = 5,
 ): Promise<NormalizedLiveStory[]> {
   const res = await fetchFn(`https://dev.to/api/articles?top=1&per_page=${limit}`, {
     signal: AbortSignal.timeout(5000),
@@ -419,7 +384,7 @@ export async function fetchDevToStories(
 
 export async function fetchLobstersStories(
   fetchFn: typeof fetch = fetch,
-  limit = 6
+  limit = 6,
 ): Promise<NormalizedLiveStory[]> {
   const res = await fetchFn("https://lobste.rs/hottest.json", {
     headers: {
@@ -478,7 +443,7 @@ export async function fetchLobstersStories(
 
 export async function fetchHuggingFacePapers(
   fetchFn: typeof fetch = fetch,
-  limit = 6
+  limit = 6,
 ): Promise<NormalizedLiveStory[]> {
   const res = await fetchFn(
     `https://huggingface.co/api/daily_papers?limit=${Math.min(limit, 12)}`,
@@ -486,7 +451,7 @@ export async function fetchHuggingFacePapers(
       headers: { Accept: "application/json", "User-Agent": "DearLocalhost/1.0" },
       signal: AbortSignal.timeout(5500),
       cache: "no-store",
-    }
+    },
   );
   if (!res.ok) throw new Error(`HF Papers status ${res.status}`);
 
@@ -530,8 +495,7 @@ export async function fetchHuggingFacePapers(
     const hfUpvotes = Number(paper?.upvotes ?? 0);
     const hfComments = Number(row.numComments ?? 0);
     const keywords = (paper?.ai_keywords ?? []).slice(0, 4);
-    const imageUrl =
-      row.thumbnail && isSafeHttpUrl(row.thumbnail) ? row.thumbnail : undefined;
+    const imageUrl = row.thumbnail && isSafeHttpUrl(row.thumbnail) ? row.thumbnail : undefined;
 
     out.push({
       title: cleanTitle,
@@ -563,7 +527,7 @@ export async function fetchHuggingFacePapers(
 
 export async function fetchSpaceflightNews(
   fetchFn: typeof fetch = fetch,
-  limit = 5
+  limit = 5,
 ): Promise<NormalizedLiveStory[]> {
   const res = await fetchFn(
     `https://api.spaceflightnewsapi.net/v4/articles/?limit=${Math.min(limit, 10)}`,
@@ -571,7 +535,7 @@ export async function fetchSpaceflightNews(
       headers: { Accept: "application/json", "User-Agent": "DearLocalhost/1.0" },
       signal: AbortSignal.timeout(5500),
       cache: "no-store",
-    }
+    },
   );
   if (!res.ok) throw new Error(`Spaceflight status ${res.status}`);
 
@@ -594,8 +558,7 @@ export async function fetchSpaceflightNews(
     const cleanSummary = stripHtml(item.summary || "").slice(0, 240);
     const site = item.news_site || "Spaceflight News";
     const author = item.authors?.[0]?.name || site;
-    const imageUrl =
-      item.image_url && isSafeHttpUrl(item.image_url) ? item.image_url : undefined;
+    const imageUrl = item.image_url && isSafeHttpUrl(item.image_url) ? item.image_url : undefined;
 
     out.push({
       title: cleanTitle,
@@ -614,19 +577,20 @@ export async function fetchSpaceflightNews(
 }
 
 async function syncYahooEquities(
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
 ): Promise<{ updated: number; error?: string }> {
-  const symbols: Array<{ dbSymbol: string; yahooSymbol: string }> = [
-    { dbSymbol: "NVDA", yahooSymbol: "NVDA" },
-    { dbSymbol: "AAPL", yahooSymbol: "AAPL" },
-    { dbSymbol: "MSFT", yahooSymbol: "MSFT" },
+  const symbols: Array<{ dbSymbol: string; yahooSymbol: string; name: string }> = [
+    { dbSymbol: "NVDA", yahooSymbol: "NVDA", name: "NVIDIA" },
+    { dbSymbol: "AAPL", yahooSymbol: "AAPL", name: "Apple" },
+    { dbSymbol: "MSFT", yahooSymbol: "MSFT", name: "Microsoft" },
   ];
 
+  const db = community();
   const now = new Date().toISOString();
   let updated = 0;
 
   await Promise.all(
-    symbols.map(async ({ dbSymbol, yahooSymbol }) => {
+    symbols.map(async ({ dbSymbol, yahooSymbol, name }) => {
       try {
         const res = await fetchFn(
           `https://query1.finance.yahoo.com/v8/finance/chart/${yahooSymbol}?interval=1d&range=5d`,
@@ -634,7 +598,7 @@ async function syncYahooEquities(
             headers: { "User-Agent": "DearLocalhost/1.0" },
             signal: AbortSignal.timeout(5000),
             cache: "no-store",
-          }
+          },
         );
         if (!res.ok) return;
         const payload = (await res.json()) as {
@@ -661,168 +625,100 @@ async function syncYahooEquities(
           typeof meta.regularMarketChangePercent === "number"
             ? meta.regularMarketChangePercent
             : meta.chartPreviousClose
-            ? ((price - meta.chartPreviousClose) / meta.chartPreviousClose) * 100
-            : 0;
+              ? ((price - meta.chartPreviousClose) / meta.chartPreviousClose) * 100
+              : 0;
         const changePct = Number(rawChange.toFixed(2));
 
         const rawCloses = (result?.indicators?.quote?.[0]?.close ?? []).filter(
-          (v): v is number => typeof v === "number" && Number.isFinite(v)
+          (v): v is number => typeof v === "number" && Number.isFinite(v),
         );
         const sparkline =
-          rawCloses.length >= 2
-            ? rawCloses.map((v) => Number(v.toFixed(2)))
-            : [price];
+          rawCloses.length >= 2 ? rawCloses.map((v) => Number(v.toFixed(2))) : [price];
 
-        const existing = await getMarketMetaBySymbol(dbSymbol);
-        if (existing) {
-          await updateMarketQuoteById({
-            id: existing.id,
-            price,
-            changePct,
-            sparkline: sparkline.slice(-7),
-            updatedAt: now,
-          });
-          updated += 1;
-        }
+        const values = {
+          price,
+          changePct,
+          sparklineJson: JSON.stringify(sparkline.slice(-7)),
+          isLive: 1,
+          updatedAt: now,
+        };
+        await db
+          .insertInto("marketSnapshots")
+          .values({ symbol: dbSymbol, name, kind: "tech", ...values })
+          .onConflict((c) => c.column("symbol").doUpdateSet(values))
+          .execute();
+        updated += 1;
       } catch {
         // Keep existing snapshot on upstream error.
       }
-    })
+    }),
   );
 
   return { updated };
 }
 
-async function upsertCryptoSnapshot(
-  symbol: string,
-  price: number,
-  changePct: number,
-  now: string
-): Promise<boolean> {
-  const existing = await getMarketMetaBySymbol(symbol);
-  if (!existing) return false;
-
-  const spark = existing.sparkline;
-  const prevLast = spark[spark.length - 1] ?? price;
-  const needsRebase =
-    !existing.isLive && prevLast > 0 && Math.abs(price - prevLast) / price > 0.15;
-  let nextSpark: number[];
-  if (needsRebase) {
-    const baseStart = price / (1 + changePct / 100);
-    nextSpark = Array.from({ length: 7 }, (_, idx) => {
-      const t = idx / 6;
-      const wave = Math.sin(idx * 1.4) * Math.abs(price - baseStart) * 0.12;
-      return Number(
-        (baseStart + (price - baseStart) * t + (idx === 6 ? 0 : wave)).toFixed(2)
-      );
-    });
-  } else {
-    nextSpark = [...spark.slice(-6), price];
-  }
-  await updateMarketQuoteById({
-    id: existing.id,
-    price,
-    changePct,
-    sparkline: nextSpark,
-    updatedAt: now,
-  });
-  return true;
-}
-
-async function syncCryptoFromCoinGecko(fetchFn: typeof fetch): Promise<number> {
-  const res = await fetchFn(
-    "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true",
-    { signal: AbortSignal.timeout(5000), cache: "no-store" }
-  );
-  if (!res.ok) throw new Error(`CoinGecko status ${res.status}`);
-  const data = (await res.json()) as Record<
-    string,
-    { usd?: number; usd_24h_change?: number }
-  >;
-
-  const mapping: Array<{ id: string; symbol: string }> = [
-    { id: "bitcoin", symbol: "BTC" },
-    { id: "ethereum", symbol: "ETH" },
-    { id: "solana", symbol: "SOL" },
-  ];
-
-  const now = new Date().toISOString();
-  let updated = 0;
-  for (const m of mapping) {
-    const quote = data[m.id];
-    if (!quote || typeof quote.usd !== "number") continue;
-    const price = Number(quote.usd.toFixed(2));
-    const changePct = Number((quote.usd_24h_change ?? 0).toFixed(2));
-    if (await upsertCryptoSnapshot(m.symbol, price, changePct, now)) {
-      updated += 1;
-    }
-  }
-  return updated;
-}
-
-async function syncCryptoFromKraken(fetchFn: typeof fetch): Promise<number> {
-  const res = await fetchFn(
-    "https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD",
-    { signal: AbortSignal.timeout(5000), cache: "no-store" }
-  );
-  if (!res.ok) throw new Error(`Kraken status ${res.status}`);
-  const payload = (await res.json()) as {
-    error?: string[];
-    result?: Record<string, { c?: [string, string]; o?: string }>;
-  };
-  const result = payload.result;
-  if (!result) return 0;
-
-  const pairs: Array<{ keys: string[]; symbol: string }> = [
-    { keys: ["XXBTZUSD", "XBTUSD"], symbol: "BTC" },
-    { keys: ["XETHZUSD", "ETHUSD"], symbol: "ETH" },
-    { keys: ["SOLUSD"], symbol: "SOL" },
-  ];
-
-  const now = new Date().toISOString();
-  let updated = 0;
-  for (const p of pairs) {
-    const entry = p.keys.map((k) => result[k]).find(Boolean);
-    const last = entry?.c?.[0] ? Number(entry.c[0]) : NaN;
-    const open = entry?.o ? Number(entry.o) : NaN;
-    if (!Number.isFinite(last) || last <= 0) continue;
-    const price = Number(last.toFixed(2));
-    const changePct =
-      Number.isFinite(open) && open > 0
-        ? Number((((last - open) / open) * 100).toFixed(2))
-        : 0;
-    if (await upsertCryptoSnapshot(p.symbol, price, changePct, now)) {
-      updated += 1;
-    }
-  }
-  return updated;
-}
-
 export async function syncLiveMarkets(
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
 ): Promise<{ updated: number; error?: string }> {
   let cryptoUpdated = 0;
   let cryptoErr: string | undefined;
 
-  const syncCrypto = async () => {
-    try {
-      cryptoUpdated = await syncCryptoFromCoinGecko(fetchFn);
-    } catch (err: unknown) {
-      cryptoErr = err instanceof Error ? err.message : "Crypto sync unavailable";
-    }
-    if (cryptoUpdated === 0) {
-      try {
-        cryptoUpdated = await syncCryptoFromKraken(fetchFn);
-        if (cryptoUpdated > 0) cryptoErr = undefined;
-      } catch (err: unknown) {
-        if (!cryptoErr) {
-          cryptoErr = err instanceof Error ? err.message : "Crypto fallback unavailable";
-        }
-      }
-    }
-  };
+  try {
+    const res = await fetchFn(
+      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true",
+      { signal: AbortSignal.timeout(5000), cache: "no-store" },
+    );
+    if (!res.ok) throw new Error(`CoinGecko status ${res.status}`);
+    const data = (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>;
 
-  const [, eqRes] = await Promise.all([syncCrypto(), syncYahooEquities(fetchFn)]);
+    const mapping: Array<{ id: string; symbol: string }> = [
+      { id: "bitcoin", symbol: "BTC" },
+      { id: "ethereum", symbol: "ETH" },
+      { id: "solana", symbol: "SOL" },
+    ];
+
+    const db = community();
+    const now = new Date().toISOString();
+
+    for (const m of mapping) {
+      const quote = data[m.id];
+      if (!quote || typeof quote.usd !== "number") continue;
+      const price = Number(quote.usd.toFixed(2));
+      const changePct = Number((quote.usd_24h_change ?? 0).toFixed(2));
+
+      const existing = await db
+        .selectFrom("marketSnapshots")
+        .selectAll()
+        .where("symbol", "=", m.symbol)
+        .executeTakeFirst();
+
+      const spark = parseJson<number[]>(existing?.sparklineJson ?? "[]", []);
+      const nextSpark =
+        existing?.isLive && Array.isArray(spark) ? [...spark.slice(-6), price] : [price];
+      const values = {
+        price,
+        changePct,
+        sparklineJson: JSON.stringify(nextSpark),
+        isLive: 1,
+        updatedAt: now,
+      };
+      await db
+        .insertInto("marketSnapshots")
+        .values({
+          symbol: m.symbol,
+          name: m.id[0].toUpperCase() + m.id.slice(1),
+          kind: "crypto",
+          ...values,
+        })
+        .onConflict((c) => c.column("symbol").doUpdateSet(values))
+        .execute();
+      cryptoUpdated += 1;
+    }
+  } catch (err: unknown) {
+    cryptoErr = err instanceof Error ? err.message : "Crypto sync unavailable";
+  }
+
+  const eqRes = await syncYahooEquities(fetchFn);
   const totalUpdated = cryptoUpdated + eqRes.updated;
   return {
     updated: totalUpdated,
@@ -830,84 +726,12 @@ export async function syncLiveMarkets(
   };
 }
 
-async function insertNormalizedLiveStory(
-  item: NormalizedLiveStory,
-  idx: number,
-  existingSlugsSet: Set<string>,
-  now: string,
-  preferredSlug?: string
-): Promise<string> {
-  let slug =
-    preferredSlug ||
-    slugify(item.title).slice(0, 64) ||
-    `story-${Date.now()}-${idx}`;
-  if (existingSlugsSet.has(slug)) {
-    slug = `${slug}-${Date.now().toString().slice(-4)}-${idx}`;
-  }
-  existingSlugsSet.add(slug);
-
-  const catStyle = CATEGORY_STYLE[item.category];
-  const coverVariant =
-    idx % 2 === 0 ? catStyle.cover : COVER_ROTATION[idx % COVER_ROTATION.length];
-
-  const repoStats: RepoStats =
-    item.category === "Science" && !item.repoStats.scienceDiscipline
-      ? {
-          ...item.repoStats,
-          scienceDiscipline: inferScienceDiscipline(`${item.title} ${item.summary}`),
-        }
-      : item.repoStats;
-
-  const intel = buildIntelligenceProfile(
-    item.title,
-    item.summary,
-    item.sourceName,
-    item.category,
-    repoStats,
-    item.upvotes
-  );
-  const bullets = item.bullets && item.bullets.length > 0 ? item.bullets : intel.bullets;
-
-  const bullishBase = Math.max(8, Math.floor(item.upvotes * 0.28));
-  const skepticBase = Math.max(3, Math.floor(bullishBase * 0.34));
-
-  await insertSyncedStory({
-    slug,
-    title: item.title,
-    summary: item.summary,
-    crispyTake: bullets,
-    whyItMatters: intel.whyItMatters,
-    bullCase: intel.bullCase,
-    bearCase: intel.bearCase,
-    signalScore: intel.signalScore,
-    body: item.bodyText || `${item.summary}\n\nIndexed live from ${item.sourceName}.`,
-    category: item.category,
-    sourceName: item.sourceName,
-    sourceUrl: item.sourceUrl,
-    domain: extractDomain(item.sourceUrl),
-    author: item.author,
-    readMinutes: item.bodyText && item.bodyText.length > 450 ? 3 : 2,
-    coverVariant,
-    upvotes: item.upvotes,
-    fireCount: Math.max(4, Math.floor(item.upvotes * 0.2)),
-    mindblownCount: Math.max(2, Math.floor(item.upvotes * 0.1)),
-    bullishCount: bullishBase,
-    skepticCount: skepticBase,
-    repoStats,
-    publishedAt: item.publishedAt,
-    createdAt: now,
-  });
-
-  return slug;
-}
-
-export async function syncLiveEverything(
-  fetchFn: typeof fetch = fetch
-): Promise<{
+export async function syncLiveEverything(fetchFn: typeof fetch = fetch): Promise<{
   insertedStories: number;
   updatedMarkets: number;
   sources: Array<{ source: string; label: string; count: number; status: string; message: string }>;
 }> {
+  const db = community();
   const now = new Date().toISOString();
   const incoming: NormalizedLiveStory[] = [];
 
@@ -916,17 +740,12 @@ export async function syncLiveEverything(
     label: string;
     run: () => Promise<NormalizedLiveStory[]>;
   }> = [
-    { key: "hn", label: "Hacker News", run: () => fetchHackerNewsStories(fetchFn, 12) },
+    { key: "hn", label: "Hacker News", run: () => fetchHackerNewsStories(fetchFn, 8) },
     { key: "github", label: "GitHub Trending", run: () => fetchGitHubTrendingRepos(fetchFn, 5) },
     { key: "lobsters", label: "Lobsters", run: () => fetchLobstersStories(fetchFn, 6) },
     { key: "hf", label: "HF Papers", run: () => fetchHuggingFacePapers(fetchFn, 6) },
     { key: "spaceflight", label: "Spaceflight", run: () => fetchSpaceflightNews(fetchFn, 5) },
     { key: "devto", label: "DEV", run: () => fetchDevToStories(fetchFn, 5) },
-    { key: "quanta", label: "Quanta Magazine", run: () => fetchQuantaStories(fetchFn, 4) },
-    { key: "phys", label: "Phys.org", run: () => fetchPhysOrgStories(fetchFn, 6) },
-    { key: "arxiv", label: "arXiv", run: () => fetchArxivScienceStories(fetchFn, 6) },
-    { key: "openalex", label: "OpenAlex", run: () => fetchOpenAlexScienceStories(fetchFn, 6) },
-    { key: "nature", label: "Nature", run: () => fetchNatureScienceStories(fetchFn, 4) },
   ];
 
   const settled = await Promise.allSettled(fetchers.map((f) => f.run()));
@@ -955,91 +774,118 @@ export async function syncLiveEverything(
         label: meta.label,
         count: 0,
         status: "fallback",
-        message:
-          result.reason instanceof Error ? result.reason.message : `${meta.label} skipped`,
+        message: result.reason instanceof Error ? result.reason.message : `${meta.label} skipped`,
       });
     }
   });
 
-  const { existingByUrl, existingSlugs } = await getExistingSyncStoryIndex();
-
+  const existingRows = await db
+    .selectFrom("stories")
+    .select(["id", "sourceUrl", "repoStatsJson", "slug"])
+    .execute();
+  const existingByUrl = new Map(existingRows.map((r) => [r.sourceUrl, r]));
+  const existingSlugs = new Set(existingRows.map((r) => r.slug));
   // Enrich stories without an API-provided image via lightweight og:image lookup
-  const needsOg = incoming
-    .filter((item) => !item.repoStats.imageUrl && !item.sourceUrl.includes("arxiv.org"))
-    .slice(0, 14);
+  const needsOg = incoming.filter((item) => !item.repoStats.imageUrl).slice(0, 10);
   if (needsOg.length > 0) {
     await Promise.allSettled(
       needsOg.map(async (item) => {
         const og = await fetchArticleOgImage(item.sourceUrl, fetchFn);
         if (og) item.repoStats.imageUrl = og;
-      })
+      }),
     );
   }
 
   let insertedStories = 0;
-  const refreshQueue: Array<() => Promise<void>> = [];
-
   for (let i = 0; i < incoming.length; i++) {
     const item = incoming[i];
     const existing = existingByUrl.get(item.sourceUrl);
     if (existing) {
-      if (existing.id > 0) {
-        const statsChanged =
-          (item.repoStats.hnScore !== undefined &&
-            item.repoStats.hnScore !== existing.repoStats.hnScore) ||
-          (item.repoStats.hnComments !== undefined &&
-            item.repoStats.hnComments !== existing.repoStats.hnComments) ||
-          (item.repoStats.stars !== undefined &&
-            item.repoStats.stars !== existing.repoStats.stars) ||
-          (item.repoStats.lobstersScore !== undefined &&
-            item.repoStats.lobstersScore !== existing.repoStats.lobstersScore) ||
-          (item.repoStats.hfUpvotes !== undefined &&
-            item.repoStats.hfUpvotes !== existing.repoStats.hfUpvotes) ||
-          (item.repoStats.citedByCount !== undefined &&
-            item.repoStats.citedByCount !== existing.repoStats.citedByCount) ||
-          (Boolean(item.repoStats.imageUrl) && !existing.repoStats.imageUrl) ||
-          (existing.sourceName === "GitHub Trending" && existing.upvotes > item.upvotes + 30) ||
-          (existing.summary.startsWith(
-            "Ranked among top engineering discussions on Hacker News ("
-          ) &&
-            existing.summary !== item.summary);
-
-        if (statsChanged) {
-          refreshQueue.push(() =>
-            refreshSyncedStorySnapshot({
-              storyId: existing.id,
-              prevSummary: existing.summary,
-              nextSummary: item.summary,
-              prevStats: existing.repoStats,
-              nextStats: item.repoStats,
-              nextUpstreamUpvotes: item.upvotes,
-              commentCount: existing.commentCount,
-              publishedAt: existing.publishedAt,
-            })
-          );
+      if (item.repoStats.imageUrl) {
+        try {
+          const prevStats = JSON.parse(existing.repoStatsJson || "{}") as RepoStats;
+          if (!prevStats.imageUrl) {
+            await db
+              .updateTable("stories")
+              .set({
+                repoStatsJson: JSON.stringify({
+                  ...prevStats,
+                  imageUrl: item.repoStats.imageUrl,
+                }),
+              })
+              .where("id", "=", existing.id)
+              .execute();
+          }
+        } catch {
+          // Ignore malformed json on legacy rows.
         }
       }
       continue;
     }
+    let slug = slugify(item.title).slice(0, 64) || `story-${Date.now()}-${i}`;
+    if (existingSlugs.has(slug)) {
+      slug = `${slug}-${Date.now().toString().slice(-4)}-${i}`;
+    }
+    existingSlugs.add(slug);
     existingByUrl.set(item.sourceUrl, {
       id: -1,
-      sourceName: item.sourceName,
-      summary: item.summary,
-      upvotes: item.upvotes,
-      commentCount: 0,
-      publishedAt: item.publishedAt,
-      repoStats: {},
+      slug,
+      sourceUrl: item.sourceUrl,
+      repoStatsJson: "{}",
     });
 
-    await insertNormalizedLiveStory(item, i, existingSlugs, now);
-    insertedStories += 1;
-  }
+    const catStyle = CATEGORY_STYLE[item.category];
+    const coverVariant = i % 2 === 0 ? catStyle.cover : COVER_ROTATION[i % COVER_ROTATION.length];
 
-  for (let i = 0; i < refreshQueue.length; i += 6) {
-    await Promise.allSettled(refreshQueue.slice(i, i + 6).map((fn) => fn()));
-  }
+    const intel = buildIntelligenceProfile(
+      item.title,
+      item.summary,
+      item.sourceName,
+      item.category,
+      item.repoStats,
+      item.upvotes,
+    );
+    const bullets = item.bullets && item.bullets.length > 0 ? item.bullets : intel.bullets;
 
-  await recomputeAllHotScores();
+    const bullishBase = Math.max(8, Math.floor(item.upvotes * 0.28));
+    const skepticBase = Math.max(3, Math.floor(bullishBase * 0.34));
+
+    const added = await db
+      .insertInto("stories")
+      .values({
+        slug,
+        title: item.title,
+        summary: item.summary,
+        crispyTakeJson: JSON.stringify(bullets),
+        whyItMatters: intel.whyItMatters,
+        bullCase: intel.bullCase,
+        bearCase: intel.bearCase,
+        signalScore: intel.signalScore,
+        body: item.bodyText || `${item.summary}\n\nIndexed live from ${item.sourceName}.`,
+        category: item.category,
+        sourceName: item.sourceName,
+        sourceUrl: item.sourceUrl,
+        domain: extractDomain(item.sourceUrl),
+        author: item.author,
+        readMinutes: item.bodyText && item.bodyText.length > 450 ? 3 : 2,
+        coverVariant,
+        isFeatured: 0,
+        isBreaking: 1,
+        upvotes: item.upvotes,
+        fireCount: Math.max(4, Math.floor(item.upvotes * 0.2)),
+        mindblownCount: Math.max(2, Math.floor(item.upvotes * 0.1)),
+        bullishCount: bullishBase,
+        skepticCount: skepticBase,
+        commentCount: 0,
+        repoStatsJson: JSON.stringify(item.repoStats),
+        publishedAt: item.publishedAt,
+        createdAt: now,
+      })
+      .onConflict((c) => c.column("slug").doNothing())
+      .returning("id")
+      .executeTakeFirst();
+    if (added) insertedStories += 1;
+  }
 
   const mkt = await syncLiveMarkets(fetchFn);
   sources.push({
@@ -1050,13 +896,16 @@ export async function syncLiveEverything(
     message: mkt.error || `Updated ${mkt.updated} live crypto & equity tickers`,
   });
 
-  await recordSyncRun({
-    source: "live-sync",
-    insertedCount: insertedStories,
-    status: insertedStories > 0 || mkt.updated > 0 ? "ok" : "cached",
-    message: sources.map((s) => `${s.source}:${s.count}`).join(" | "),
-    now,
-  });
+  await db
+    .insertInto("syncRuns")
+    .values({
+      source: "live-sync",
+      insertedCount: insertedStories,
+      status: insertedStories > 0 || mkt.updated > 0 ? "ok" : "cached",
+      message: sources.map((s) => `${s.source}:${s.count}`).join(" | "),
+      createdAt: now,
+    })
+    .execute();
 
   return {
     insertedStories,
@@ -1071,20 +920,25 @@ let activeSyncPromise: Promise<{
   sources: Array<{ source: string; label: string; count: number; status: string; message: string }>;
 }> | null = null;
 
-export async function syncLiveIfStale(maxAgeMs = 60_000): Promise<{
+export async function syncLiveIfStale(maxAgeMs = 180_000): Promise<{
   triggered: boolean;
   insertedStories: number;
   updatedMarkets: number;
   lastSyncedAt: string;
 }> {
-  const meta = await getLastSyncMetadata();
-  const lastMs = meta.lastSyncedAt ? new Date(meta.lastSyncedAt).getTime() : 0;
-  if (meta.lastSyncedAt && Date.now() - lastMs < maxAgeMs) {
+  const db = community();
+  const last = await db
+    .selectFrom("syncRuns")
+    .select("createdAt")
+    .orderBy("id", "desc")
+    .executeTakeFirst();
+  const lastMs = last?.createdAt ? new Date(last.createdAt).getTime() : 0;
+  if (last && Date.now() - lastMs < maxAgeMs) {
     return {
       triggered: false,
       insertedStories: 0,
       updatedMarkets: 0,
-      lastSyncedAt: meta.lastSyncedAt,
+      lastSyncedAt: last.createdAt,
     };
   }
 
@@ -1100,143 +954,4 @@ export async function syncLiveIfStale(maxAgeMs = 60_000): Promise<{
     updatedMarkets: result.updatedMarkets,
     lastSyncedAt: new Date().toISOString(),
   };
-}
-
-let activeMarketSyncPromise: Promise<{ updated: number; error?: string }> | null = null;
-let lastMarketSyncAttemptMs = 0;
-
-/**
- * Syncs crypto and equity tickers if any snapshot is un-live or older than maxAgeMs,
- * coalescing concurrent callers and applying a short cooldown after upstream failures.
- */
-export async function syncLiveMarketsIfStale(
-  maxAgeMs = 120_000,
-  fetchFn: typeof fetch = fetch
-): Promise<{ triggered: boolean; updated: number }> {
-  const rows = await listMarketSnapshots();
-  const allLive = rows.length > 0 && rows.every((r) => Boolean(r.isLive));
-  const oldestMs =
-    rows.length > 0
-      ? Math.min(...rows.map((r) => new Date(r.updatedAt).getTime() || 0))
-      : 0;
-
-  if (allLive && Date.now() - oldestMs < maxAgeMs) {
-    return { triggered: false, updated: 0 };
-  }
-
-  if (!activeMarketSyncPromise && Date.now() - lastMarketSyncAttemptMs < 20_000) {
-    return { triggered: false, updated: 0 };
-  }
-
-  if (!activeMarketSyncPromise) {
-    lastMarketSyncAttemptMs = Date.now();
-    activeMarketSyncPromise = syncLiveMarkets(fetchFn).finally(() => {
-      activeMarketSyncPromise = null;
-    });
-  }
-
-  const res = await activeMarketSyncPromise;
-  return { triggered: true, updated: res.updated };
-}
-
-/**
- * Resolves a story slug even across cold serverless containers by syncing live feeds
- * on cache miss and falling back to HN Algolia search for recently rotated items.
- */
-export async function resolveOrSyncStoryBySlug(
-  slug: string,
-  readerId?: string,
-  fetchFn: typeof fetch = fetch
-): Promise<StoryRecord | null> {
-  const initial = await findStoryBySlug(slug, readerId);
-  if (initial) return initial;
-
-  try {
-    await syncLiveIfStale(25_000);
-  } catch {
-    // Continue to targeted lookup if full sync fails.
-  }
-
-  const afterSync = await findStoryBySlug(slug, readerId);
-  if (afterSync) return afterSync;
-
-  const queryText = slug.replace(/-\d{4}-\d+$/, "").replace(/-/g, " ").trim();
-  if (!queryText) return null;
-
-  try {
-    const res = await fetchFn(
-      `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(queryText)}&tags=story&hitsPerPage=8`,
-      { signal: AbortSignal.timeout(4000), cache: "no-store" }
-    );
-    if (!res.ok) return null;
-
-    const payload = (await res.json()) as {
-      hits?: Array<{
-        objectID?: string;
-        title?: string;
-        url?: string | null;
-        author?: string;
-        points?: number;
-        num_comments?: number;
-        story_text?: string | null;
-        created_at?: string;
-      }>;
-    };
-
-    const baseSlug = slug.replace(/-\d{4}-\d+$/, "");
-    const match = (payload.hits ?? []).find((hit) => {
-      if (!hit.title) return false;
-      const hitSlug = slugify(stripHtml(hit.title)).slice(0, 64);
-      return (
-        hitSlug === baseSlug ||
-        (baseSlug.length >= 16 && hitSlug.startsWith(baseSlug.slice(0, 24)))
-      );
-    });
-
-    if (!match || !match.title) return null;
-
-    const cleanTitle = stripHtml(match.title);
-    const sourceUrl =
-      match.url && isSafeHttpUrl(match.url)
-        ? match.url
-        : `https://news.ycombinator.com/item?id=${match.objectID}`;
-
-    const { existingByUrl, existingSlugs } = await getExistingSyncStoryIndex();
-    if (existingByUrl.has(sourceUrl)) {
-      return await findStoryBySlug(slug, readerId);
-    }
-
-    const hnScore = Number(match.points ?? 40);
-    const hnComments = Number(match.num_comments ?? 0);
-    const cleanText = match.story_text ? stripHtml(match.story_text).slice(0, 220) : "";
-    const ogImage = await fetchArticleOgImage(sourceUrl, fetchFn).catch(() => undefined);
-
-    const insertedSlug = await insertNormalizedLiveStory(
-      {
-        title: cleanTitle,
-        summary:
-          cleanText ||
-          `Ranked among top engineering discussions on Hacker News (${hnScore} pts, ${hnComments} replies).`,
-        sourceName: "Hacker News",
-        sourceUrl,
-        author: match.author || "HN Builder",
-        category: classifyStoryCategory(cleanTitle),
-        upvotes: Math.max(12, hnScore),
-        repoStats: {
-          hnScore,
-          hnComments,
-          ...(ogImage ? { imageUrl: ogImage } : {}),
-        },
-        publishedAt: match.created_at || new Date().toISOString(),
-      },
-      0,
-      existingSlugs,
-      new Date().toISOString(),
-      slug
-    );
-
-    return await findStoryBySlug(insertedSlug, readerId);
-  } catch {
-    return null;
-  }
 }

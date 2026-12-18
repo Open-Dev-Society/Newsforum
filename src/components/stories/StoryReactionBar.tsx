@@ -1,4 +1,5 @@
 "use client";
+import { memberFetch, useMember } from "../auth/MemberProvider";
 
 import React, { useState } from "react";
 import type { ReactionKind } from "@/types";
@@ -26,6 +27,7 @@ export function StoryReactionBar({
   initialBookmarked = false,
   compact = false,
 }: StoryReactionBarProps) {
+  const { requireLogin } = useMember();
   const [counts, setCounts] = useState({
     ...initialCounts,
     skepticCount: initialCounts.skepticCount ?? 0,
@@ -35,18 +37,14 @@ export function StoryReactionBar({
   const [busy, setBusy] = useState<string | null>(null);
 
   const toggleReaction = async (kind: ReactionKind) => {
-    if (busy) return;
+    if (busy || !requireLogin()) return;
     setBusy(kind);
     try {
-      const res = await fetch("/api/reactions", {
+      const res = await memberFetch("/api/reactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ storyId, reaction: kind }),
       });
-      if (res.status === 401) {
-        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
-        return;
-      }
       if (res.ok) {
         const data = await res.json();
         setCounts(data.counts);
@@ -63,18 +61,14 @@ export function StoryReactionBar({
   };
 
   const toggleBookmark = async () => {
-    if (busy) return;
+    if (busy || !requireLogin()) return;
     setBusy("bookmark");
     try {
-      const res = await fetch("/api/bookmarks", {
+      const res = await memberFetch("/api/bookmarks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ storyId }),
       });
-      if (res.status === 401) {
-        window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`;
-        return;
-      }
       if (res.ok) {
         const data = await res.json();
         setBookmarked(Boolean(data.bookmarked));
@@ -85,15 +79,16 @@ export function StoryReactionBar({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="reaction-strip">
       <button
         type="button"
+        aria-pressed={mine.has("upvote")}
         onClick={() => toggleReaction("upvote")}
         className={cn(
-          "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-mono text-xs font-medium transition-colors",
+          "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
           mine.has("upvote")
             ? "bg-flame text-white border-flame"
-            : "bg-canvas border-line text-ink hover:border-line-strong"
+            : "bg-canvas border-line text-ink hover:border-line-strong",
         )}
       >
         <ArrowUp className="w-3.5 h-3.5" />
@@ -105,40 +100,44 @@ export function StoryReactionBar({
         <>
           <button
             type="button"
+            aria-pressed={mine.has("bullish")}
             onClick={() => toggleReaction("bullish")}
             className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-mono text-xs font-medium transition-colors",
+              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
               mine.has("bullish")
                 ? "bg-emerald-500/15 border-emerald-500/40 text-delta-up"
-                : "bg-canvas border-line text-muted hover:text-ink"
+                : "bg-canvas border-line text-muted hover:text-ink",
             )}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Back ({counts.bullishCount})</span>
+            <span>Agree ({counts.bullishCount})</span>
           </button>
 
           <button
             type="button"
+            aria-pressed={mine.has("skeptic")}
             onClick={() => toggleReaction("skeptic")}
             className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-mono text-xs font-medium transition-colors",
+              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
               mine.has("skeptic")
                 ? "bg-red-500/15 border-red-500/40 text-delta-down"
-                : "bg-canvas border-line text-muted hover:text-ink"
+                : "bg-canvas border-line text-muted hover:text-ink",
             )}
           >
             <ShieldAlert className="w-3.5 h-3.5" />
-            <span>Question ({counts.skepticCount})</span>
+            <span>Skeptical ({counts.skepticCount})</span>
           </button>
 
           <button
             type="button"
+            aria-label={"Fire reaction, " + counts.fireCount}
+            aria-pressed={mine.has("fire")}
             onClick={() => toggleReaction("fire")}
             className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-mono text-xs font-medium transition-colors",
+              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
               mine.has("fire")
                 ? "bg-flame-soft border-flame text-flame"
-                : "bg-canvas border-line text-muted hover:text-ink"
+                : "bg-canvas border-line text-muted hover:text-ink",
             )}
           >
             <Flame className="w-3.5 h-3.5" />
@@ -150,11 +149,12 @@ export function StoryReactionBar({
       <button
         type="button"
         onClick={toggleBookmark}
+        aria-pressed={bookmarked}
         className={cn(
-          "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-mono text-xs font-medium transition-colors",
+          "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors",
           bookmarked
-            ? "bg-ink text-canvas border-ink"
-            : "bg-canvas border-line text-muted hover:text-ink"
+            ? "bg-flame-soft text-flame border-flame/30"
+            : "bg-canvas border-line text-muted hover:text-ink",
         )}
       >
         <Bookmark className={cn("w-3.5 h-3.5", bookmarked && "fill-current")} />

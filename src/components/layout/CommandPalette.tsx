@@ -1,26 +1,23 @@
 "use client";
+import { SITE_CONFIG } from "@/lib/constants";
+import { Dialog } from "@/components/layout/Dialog";
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Flame, Search, X } from "lucide-react";
 
 interface SearchItem {
-  id: number;
+  id: number | string;
+  isPost?: boolean;
+  isIssue?: boolean;
   slug: string;
   title: string;
   category: string;
   sourceName: string;
-  upvotes: number;
-  readMinutes: number;
+  upvotes?: number;
 }
 
-export function CommandPalette({
-  isOpen,
-  onClose,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-}) {
+export function CommandPalette({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<SearchItem[]>([]);
@@ -43,6 +40,8 @@ export function CommandPalette({
         if (!res.ok) return;
         const data = await res.json();
         if (active) setItems(data.items || []);
+      } catch {
+        if (active) setItems([]);
       } finally {
         if (active) setLoading(false);
       }
@@ -53,43 +52,30 @@ export function CommandPalette({
     };
   }, [isOpen, query]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
-
   if (!isOpen) return null;
 
-  const go = (slug: string) => {
+  const go = (item: SearchItem) => {
     onClose();
     setQuery("");
-    router.push(`/story/${slug}`);
+    router.push((item.isIssue ? "/newsletter/" : item.isPost ? "/blog/" : "/story/") + item.slug);
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/60 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Search Dear Localhost Threads"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-lg border border-line-strong bg-surface shadow-sheet overflow-hidden"
-      >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-line bg-surface-2">
+    <Dialog label={`Search ${SITE_CONFIG.name}`} onClose={onClose} top>
+      <div className="w-full max-w-2xl rounded-2xl border border-line bg-surface shadow-sheet overflow-hidden">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-line bg-surface">
           <Search className="w-4 h-4 text-flame shrink-0" />
           <input
             ref={inputRef}
-            type="text"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !loading && items[0]) go(items[0]);
+            }}
+            type="search"
+            aria-label="Search headlines, sources, or topics"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search headlines, repos, authors, or topics..."
-            className="flex-1 bg-transparent text-sm text-ink placeholder:text-subtle focus:outline-none"
+            placeholder={`Search ${SITE_CONFIG.name}…`}
+            className="flex-1 bg-transparent text-sm text-ink placeholder:text-subtle focus:outline-none focus:shadow-none"
           />
           <button
             type="button"
@@ -103,33 +89,33 @@ export function CommandPalette({
 
         <div className="max-h-96 overflow-y-auto divide-y divide-line">
           {loading && items.length === 0 ? (
-            <div className="p-6 text-center font-mono text-xs text-subtle">
-              Searching threads...
-            </div>
+            <div className="p-6 text-center text-xs text-subtle">Searching…</div>
           ) : items.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted">
-              No matching threads found.
-            </div>
+            <div className="p-6 text-center text-xs text-muted">No matching posts or stories.</div>
           ) : (
             items.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => go(item.slug)}
+                onClick={() => go(item)}
                 className="w-full px-4 py-3 text-left hover:bg-canvas transition-colors flex items-center justify-between gap-3 group"
               >
                 <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2 font-mono text-[10px] text-subtle">
+                  <div className="flex items-center gap-2 text-[11px] text-subtle">
                     <span className="font-semibold text-flame">{item.category}</span>
                     <span>·</span>
                     <span>{item.sourceName}</span>
-                    <span>·</span>
-                    <span className="inline-flex items-center gap-0.5">
-                      <Flame className="w-3 h-3" />
-                      {item.upvotes}
-                    </span>
+                    {!item.isIssue && !item.isPost && (
+                      <>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-0.5">
+                          <Flame className="w-3 h-3" />
+                          {item.upvotes}
+                        </span>
+                      </>
+                    )}
                   </div>
-                  <p className="text-sm font-medium text-ink group-hover:text-flame truncate">
+                  <p className="text-sm font-semibold text-ink group-hover:text-flame line-clamp-2">
                     {item.title}
                   </p>
                 </div>
@@ -139,6 +125,6 @@ export function CommandPalette({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }

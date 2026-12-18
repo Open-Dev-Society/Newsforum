@@ -23,7 +23,7 @@ export function isSupabaseConfigured(): boolean {
  * Only permits single-slash relative application paths.
  */
 export function isSafeInternalRedirect(target: string | null | undefined): string {
-  if (!target) return "/";
+  if (typeof target !== "string" || /[\u0000-\u001f\\]/.test(target)) return "/";
   const trimmed = target.trim();
   if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
     return "/";

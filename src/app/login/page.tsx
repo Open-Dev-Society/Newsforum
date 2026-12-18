@@ -1,54 +1,68 @@
+import { authFeatures, useBetterAuth } from "@/lib/auth/config";
+import { SITE_CONFIG } from "@/lib/constants";
 import type { Metadata } from "next";
+import Image from "next/image";
 import { redirect } from "next/navigation";
-import { getAuthenticatedUser } from "@/lib/supabase/server";
+import { currentMember, localAccountsEnabled } from "@/lib/member";
 import { isSafeInternalRedirect, isSupabaseConfigured } from "@/lib/supabase/config";
 import { LoginClient } from "@/components/auth/LoginClient";
+import { Brand } from "@/components/layout/Brand";
+import "./login.css";
 
 export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Sign in",
-  description:
-    "Sign up or sign in to Dear Localhost with Google or email to vote, comment, bookmark threads, and earn reputation.",
-};
-
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: {
-    next?: string;
-    mode?: string;
-    error?: string;
-    error_description?: string;
+type Props = { searchParams: Promise<{ next?: string; error?: string; mode?: string }> };
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const query = await searchParams;
+  return {
+    title: query.mode === "signup" ? "Create an account" : "Sign in",
+    description: `Sign in to ${SITE_CONFIG.name} to save stories, join discussions and connect a personal agent.`,
+    robots: { index: false, follow: false },
   };
-}) {
-  const nextPath = isSafeInternalRedirect(searchParams?.next);
-  const configured = isSupabaseConfigured();
-
-  if (configured) {
-    const user = await getAuthenticatedUser();
-    if (user) {
-      redirect(nextPath);
-    }
-  }
-
-  const initialMode =
-    searchParams?.mode === "signup"
-      ? "signup"
-      : searchParams?.mode === "magic"
-        ? "magic"
-        : "signin";
-
-  const initialError = searchParams?.error_description || searchParams?.error;
-
+}
+export default async function LoginPage({ searchParams }: Props) {
+  const query = await searchParams;
+  const requested = isSafeInternalRedirect(query.next);
+  const nextPath = /^\/login(?:[/?#]|$)/.test(requested) ? "/" : requested;
+  const local = (await localAccountsEnabled());
+  const better = useBetterAuth(),
+    features = authFeatures();
+  const configured = better ? features.available : local || isSupabaseConfigured();
+  if (configured && (await currentMember())) redirect(nextPath);
   return (
-    <div className="max-w-md mx-auto px-4 py-14 sm:py-20">
-      <LoginClient
-        configured={configured}
-        nextPath={nextPath}
-        initialMode={initialMode}
-        initialError={initialError}
-      />
+    <div className="auth-shell">
+      <div className="auth-panel">
+        <Brand />
+        <LoginClient
+          better={better}
+          providers={
+            better
+              ? features
+              : {
+                  google: isSupabaseConfigured(),
+                  github: isSupabaseConfigured(),
+                  magic: isSupabaseConfigured(),
+                }
+          }
+          local={local}
+          configured={configured}
+          signup={query.mode === "signup"}
+          nextPath={nextPath}
+          initialError={query.error}
+        />
+      </div>
+      <aside className="auth-print" aria-label="About The Friday Merge">
+        <div className="auth-art">
+          <Image priority src="/dispatch/desk.svg" alt="" width={640} height={472} />
+          <p className="auth-kicker">
+            Every Friday <span /> Open Dev Society
+          </p>
+          <h2>
+            The Friday <em>Merge</em>
+            <span>.</span>
+          </h2>
+          <p>The week’s AI and software releases, explained for developers who want the details.</p>
+        </div>
+      </aside>
     </div>
   );
 }

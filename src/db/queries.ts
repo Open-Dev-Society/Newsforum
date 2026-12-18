@@ -1,11 +1,8 @@
-import { and, desc, eq, like, or, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import * as schema from "@/db/schema";
-import {
-  DEFAULT_WATCHLIST_KEYWORDS,
-  DEFAULT_WATCHLIST_TOPICS,
-} from "@/lib/constants";
+import { sql } from "kysely";
 import { computeStoryHotScore } from "@/lib/ranking";
+import { community, type StoryRow } from "./community";
+import { onNeon } from "./pg/neon";
+import { DEFAULT_WATCHLIST_KEYWORDS, DEFAULT_WATCHLIST_TOPICS } from "@/lib/constants";
 import { parseJson } from "@/lib/utils";
 import type {
   CommentNode,
@@ -23,18 +20,11 @@ import type {
 } from "@/types";
 
 function mapStory(
-  row: typeof schema.stories.$inferSelect,
+  row: StoryRow,
   reactionsByStory?: Map<number, ReactionKind[]>,
-  bookmarkedSet?: Set<number>
+  bookmarkedSet?: Set<number>,
 ): StoryRecord {
   const repoStats = parseJson<RepoStats>(row.repoStatsJson ?? "{}", {});
-  const normalizedImageUrl = repoStats.imageUrl
-    ? repoStats.imageUrl.replace(/&amp;|&#38;|&#x26;/gi, "&")
-    : null;
-  if (normalizedImageUrl) {
-    repoStats.imageUrl = normalizedImageUrl;
-  }
-
   return {
     id: row.id,
     slug: row.slug,
@@ -43,8 +33,7 @@ function mapStory(
     crispyTake: parseJson<string[]>(row.crispyTakeJson, []),
     whyItMatters: row.whyItMatters,
     bullCase:
-      row.bullCase ||
-      "Reduces latency or unit cost immediately for production engineering teams.",
+      row.bullCase || "Reduces latency or unit cost immediately for production engineering teams.",
     bearCase:
       row.bearCase ||
       "Early-stage tooling risk; watch real-world reliability and total cost at scale.",
@@ -66,7 +55,7 @@ function mapStory(
     skepticCount: row.skepticCount ?? 0,
     commentCount: row.commentCount,
     repoStats,
-    imageUrl: normalizedImageUrl,
+    imageUrl: repoStats.imageUrl ?? null,
     publishedAt: row.publishedAt,
     createdAt: row.createdAt,
     myReactions: reactionsByStory?.get(row.id) ?? [],
@@ -74,32 +63,26 @@ function mapStory(
   };
 }
 
-function loadReaderState(readerId?: string): {
-  reactionsByStory: Map<number, ReactionKind[]>;
-  bookmarkedSet: Set<number>;
-} {
+async function loadReaderState(readerId?: string) {
   const reactionsByStory = new Map<number, ReactionKind[]>();
   const bookmarkedSet = new Set<number>();
   if (!readerId) return { reactionsByStory, bookmarkedSet };
 
-  const { db } = getDb();
-  const rRows = db
-    .select()
-    .from(schema.storyReactions)
-    .where(eq(schema.storyReactions.readerId, readerId))
-    .all();
-
+  const db = community();
+  const [rRows, bRows] = await Promise.all([
+    db
+      .selectFrom("storyReactions")
+      .select(["storyId", "reaction"])
+      .where("readerId", "=", readerId)
+      .execute(),
+    db.selectFrom("bookmarks").select("storyId").where("readerId", "=", readerId).execute(),
+  ]);
   for (const r of rRows) {
     const arr = reactionsByStory.get(r.storyId) ?? [];
     arr.push(r.reaction as ReactionKind);
     reactionsByStory.set(r.storyId, arr);
   }
 
-  const bRows = db
-    .select({ storyId: schema.bookmarks.storyId })
-    .from(schema.bookmarks)
-    .where(eq(schema.bookmarks.readerId, readerId))
-    .all();
   for (const b of bRows) {
     bookmarkedSet.add(b.storyId);
   }
@@ -107,97 +90,104 @@ function loadReaderState(readerId?: string): {
   return { reactionsByStory, bookmarkedSet };
 }
 
-export function getStories(options?: {
+// The publication only needs a few recent headlines, without bodies or reader state.
+export async function getFeedHeadlines() {
+  const recent = await community()
+    .selectFrom("stories")
+    .select(["slug", "title", "sourceName", "publishedAt"])
+    .where("category", "in", ["Dev", "Tech", "AI"])
+    .where("sourceName", "!=", "Community")
+    .orderBy("publishedAt", "desc")
+    .limit(24)
+    .execute();
+
+  // Give different sources a turn before repeating one.
+  const sources = new Set<string>();
+  const picks: typeof recent = [];
+  for (const story of recent) {
+    if (sources.has(story.sourceName)) continue;
+    sources.add(story.sourceName);
+    picks.push(story);
+    if (picks.length === 3) return picks;
+  }
+  return [...picks, ...recent.filter((story) => !picks.includes(story))].slice(0, 3);
+}
+
+export async function getStories(options?: {
   category?: string;
-  discipline?: ScienceDiscipline;
   source?: string;
+  discipline?: ScienceDiscipline;
   sort?: "trending" | "latest" | "discussed" | "signal" | "top";
   query?: string;
   limit?: number;
   readerId?: string;
-}): StoryRecord[] {
-  const { db } = getDb();
-  const conditions = [];
-
-  if (options?.category && options.category !== "All" && options.category !== "Trending") {
-    conditions.push(eq(schema.stories.category, options.category));
-  }
-  if (options?.discipline) {
-    conditions.push(
-      like(schema.stories.repoStatsJson, `%"scienceDiscipline":"${options.discipline}"%`)
+}) {
+  let query = community().selectFrom("stories").selectAll();
+  if (options?.category && !["All", "Trending"].includes(options.category))
+    query = query.where("category", "=", options.category);
+  if (options?.discipline)
+    query = query.where("repoStatsJson", "like", `%"scienceDiscipline":"${options.discipline}"%`);
+  if (options?.source && options.source !== "All")
+    query = query.where("sourceName", "=", options.source);
+  if (options?.query?.trim()) {
+    const pattern = "%" + options.query.trim() + "%";
+    const op = onNeon() ? "ilike" : "like";
+    query = query.where((eb) =>
+      eb.or(
+        (["title", "summary", "category", "sourceName"] as const).map((field) =>
+          eb(field, op, pattern),
+        ),
+      ),
     );
   }
-  if (options?.source && options.source !== "All") {
-    conditions.push(eq(schema.stories.sourceName, options.source));
-  }
-  if (options?.query && options.query.trim()) {
-    const q = `%${options.query.trim()}%`;
-    conditions.push(
-      or(
-        like(schema.stories.title, q),
-        like(schema.stories.summary, q),
-        like(schema.stories.category, q),
-        like(schema.stories.sourceName, q)
-      )
-    );
-  }
-
-  const orderBy =
-    options?.sort === "latest"
-      ? desc(schema.stories.publishedAt)
-      : options?.sort === "discussed"
-      ? desc(schema.stories.commentCount)
-      : options?.sort === "signal"
-      ? desc(schema.stories.signalScore)
-      : desc(schema.stories.upvotes);
-
-  const rows = db
-    .select()
-    .from(schema.stories)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(orderBy, desc(schema.stories.publishedAt))
-    .limit(options?.sort === "trending" || !options?.sort ? 250 : (options?.limit ?? 80))
-    .all();
-
-  const { reactionsByStory, bookmarkedSet } = loadReaderState(options?.readerId);
-  const mapped = rows.map((r) => mapStory(r, reactionsByStory, bookmarkedSet));
-
-  if (options?.sort === "trending" || !options?.sort) {
-    const nowMs = Date.now();
-    mapped.sort((a, b) => {
-      const scoreA = computeStoryHotScore({
-        upvotes: a.upvotes,
-        commentCount: a.commentCount,
-        publishedAt: a.publishedAt,
-        hnComments: a.repoStats?.hnComments,
+  const sort = {
+    latest: "publishedAt",
+    discussed: "commentCount",
+    signal: "signalScore",
+    trending: "upvotes",
+    top: "upvotes",
+  } as const;
+  const order = sort[options?.sort ?? "trending"];
+  const trending = !options?.sort || options.sort === "trending";
+  const limit = options?.limit ?? 80;
+  const [rows, { reactionsByStory, bookmarkedSet }] = await Promise.all([
+    query
+      .orderBy(order, "desc")
+      .$if(order !== "publishedAt", (q) => q.orderBy("publishedAt", "desc"))
+      .limit(trending ? Math.max(250, limit) : limit)
+      .execute(),
+    loadReaderState(options?.readerId),
+  ]);
+  const stories = rows.map((r) => mapStory(r, reactionsByStory, bookmarkedSet));
+  if (!trending) return stories;
+  const nowMs = Date.now();
+  return stories
+    .map((story) => ({
+      story,
+      score: computeStoryHotScore({
+        upvotes: story.upvotes,
+        commentCount: story.commentCount,
+        publishedAt: story.publishedAt,
+        hnComments: story.repoStats?.hnComments,
         nowMs,
-      });
-      const scoreB = computeStoryHotScore({
-        upvotes: b.upvotes,
-        commentCount: b.commentCount,
-        publishedAt: b.publishedAt,
-        hnComments: b.repoStats?.hnComments,
-        nowMs,
-      });
-      return scoreB - scoreA || b.upvotes - a.upvotes;
-    });
-    return mapped.slice(0, options?.limit ?? 80);
-  }
-
-  return mapped;
+      }),
+    }))
+    .sort((a, b) => b.score - a.score || b.story.upvotes - a.story.upvotes)
+    .slice(0, limit)
+    .map(({ story }) => story);
 }
 
-export function getStoryBySlug(slug: string, readerId?: string): StoryRecord | null {
-  const { db } = getDb();
-  const row = db.select().from(schema.stories).where(eq(schema.stories.slug, slug)).get();
+export async function getStoryBySlug(slug: string, readerId?: string) {
+  const [row, { reactionsByStory, bookmarkedSet }] = await Promise.all([
+    community().selectFrom("stories").selectAll().where("slug", "=", slug).executeTakeFirst(),
+    loadReaderState(readerId),
+  ]);
   if (!row) return null;
-  const { reactionsByStory, bookmarkedSet } = loadReaderState(readerId);
   return mapStory(row, reactionsByStory, bookmarkedSet);
 }
 
-export function getMarketSnapshots(): MarketSnapshot[] {
-  const { db } = getDb();
-  const rows = db.select().from(schema.marketSnapshots).all();
+export async function getMarketSnapshots(): Promise<MarketSnapshot[]> {
+  const rows = await community().selectFrom("marketSnapshots").selectAll().orderBy("id").execute();
   return rows.map((r) => ({
     id: r.id,
     symbol: r.symbol,
@@ -211,16 +201,16 @@ export function getMarketSnapshots(): MarketSnapshot[] {
   }));
 }
 
-export function getPolls(readerId?: string): PollRecord[] {
-  const { db } = getDb();
-  const rows = db.select().from(schema.polls).orderBy(desc(schema.polls.id)).all();
+export async function getPolls(readerId?: string): Promise<PollRecord[]> {
+  const db = community();
+  const rows = await db.selectFrom("polls").selectAll().orderBy("id", "desc").execute();
   const voteMap = new Map<number, number>();
   if (readerId) {
-    const votes = db
-      .select()
-      .from(schema.pollVotes)
-      .where(eq(schema.pollVotes.readerId, readerId))
-      .all();
+    const votes = await db
+      .selectFrom("pollVotes")
+      .select(["pollId", "optionIndex"])
+      .where("readerId", "=", readerId)
+      .execute();
     for (const v of votes) {
       voteMap.set(v.pollId, v.optionIndex);
     }
@@ -236,15 +226,13 @@ export function getPolls(readerId?: string): PollRecord[] {
   }));
 }
 
-export function getStoryComments(storyId: number): CommentNode[] {
-  const { db } = getDb();
-  const rows = db
-    .select()
-    .from(schema.comments)
-    .where(eq(schema.comments.storyId, storyId))
-    .orderBy(schema.comments.createdAt)
-    .all();
-
+export async function getStoryComments(storyId: number): Promise<CommentNode[]> {
+  const rows = await community()
+    .selectFrom("comments")
+    .selectAll()
+    .where("storyId", "=", storyId)
+    .orderBy("createdAt")
+    .execute();
   const map = new Map<number, CommentNode>();
   const roots: CommentNode[] = [];
 
@@ -274,35 +262,29 @@ export function getStoryComments(storyId: number): CommentNode[] {
   return roots;
 }
 
-export function getSavedStories(readerId?: string): StoryRecord[] {
+export async function getSavedStories(readerId?: string): Promise<StoryRecord[]> {
   if (!readerId) return [];
-  const { db } = getDb();
-  const bRows = db
-    .select()
-    .from(schema.bookmarks)
-    .where(eq(schema.bookmarks.readerId, readerId))
-    .orderBy(desc(schema.bookmarks.createdAt))
-    .all();
-
-  if (bRows.length === 0) return [];
-  const ids = new Set(bRows.map((b) => b.storyId));
-  return getStories({ readerId, limit: 100 }).filter((s) => ids.has(s.id));
+  const [rows, state] = await Promise.all([
+    community()
+      .selectFrom("stories")
+      .innerJoin("bookmarks", "bookmarks.storyId", "stories.id")
+      .selectAll("stories")
+      .where("bookmarks.readerId", "=", readerId)
+      .orderBy("bookmarks.createdAt", "desc")
+      .execute(),
+    loadReaderState(readerId),
+  ]);
+  return rows.map((row) => mapStory(row, state.reactionsByStory, state.bookmarkedSet));
 }
 
-export function getWatchlist(readerId?: string): WatchlistConfig {
-  if (!readerId) {
-    return {
-      topics: DEFAULT_WATCHLIST_TOPICS,
-      keywords: DEFAULT_WATCHLIST_KEYWORDS,
-      updatedAt: new Date().toISOString(),
-    };
-  }
-  const { db } = getDb();
-  const row = db
-    .select()
-    .from(schema.watchlists)
-    .where(eq(schema.watchlists.readerId, readerId))
-    .get();
+export async function getWatchlist(readerId?: string): Promise<WatchlistConfig> {
+  const row = readerId
+    ? await community()
+        .selectFrom("watchlists")
+        .selectAll()
+        .where("readerId", "=", readerId)
+        .executeTakeFirst()
+    : null;
   if (!row) {
     return {
       topics: DEFAULT_WATCHLIST_TOPICS,
@@ -317,122 +299,119 @@ export function getWatchlist(readerId?: string): WatchlistConfig {
   };
 }
 
-export function saveWatchlist(
+export async function saveWatchlist(
   readerId: string,
   topics: StoryCategory[],
-  keywords: string[]
-): WatchlistConfig {
-  const { db } = getDb();
+  keywords: string[],
+): Promise<WatchlistConfig> {
   const now = new Date().toISOString();
-  const existing = db
-    .select({ id: schema.watchlists.id })
-    .from(schema.watchlists)
-    .where(eq(schema.watchlists.readerId, readerId))
-    .get();
-
-  if (existing) {
-    db.update(schema.watchlists)
-      .set({
-        topicsJson: JSON.stringify(topics),
-        keywordsJson: JSON.stringify(keywords),
-        updatedAt: now,
-      })
-      .where(eq(schema.watchlists.id, existing.id))
-      .run();
-  } else {
-    db.insert(schema.watchlists)
-      .values({
-        readerId,
-        topicsJson: JSON.stringify(topics),
-        keywordsJson: JSON.stringify(keywords),
-        updatedAt: now,
-      })
-      .run();
-  }
-
+  const values = {
+    topicsJson: JSON.stringify(topics),
+    keywordsJson: JSON.stringify(keywords),
+    updatedAt: now,
+  };
+  await community()
+    .insertInto("watchlists")
+    .values({ readerId, ...values })
+    .onConflict((c) => c.column("readerId").doUpdateSet(values))
+    .execute();
   return { topics, keywords, updatedAt: now };
 }
 
-export function getRecentForumHighlights(limit = 6): Array<{
-  commentId: number;
-  authorName: string;
-  authorTag: string;
-  stance: CommentStance;
-  body: string;
-  upvotes: number;
-  createdAt: string;
-  storyTitle: string;
-  storySlug: string;
-  category: StoryCategory;
-}> {
-  const { db } = getDb();
-  const recent = db
-    .select()
-    .from(schema.comments)
-    .orderBy(desc(schema.comments.upvotes), desc(schema.comments.createdAt))
-    .limit(limit * 2)
-    .all();
-
-  const allStories = db.select().from(schema.stories).all();
-  const storyMap = new Map(allStories.map((s) => [s.id, s]));
-
-  const out: Array<{
-    commentId: number;
-    authorName: string;
-    authorTag: string;
-    stance: CommentStance;
-    body: string;
-    upvotes: number;
-    createdAt: string;
-    storyTitle: string;
-    storySlug: string;
-    category: StoryCategory;
-  }> = [];
-
-  for (const c of recent) {
-    if (out.length >= limit) break;
-    const s = storyMap.get(c.storyId);
-    if (!s) continue;
-    out.push({
-      commentId: c.id,
-      authorName: c.authorName,
-      authorTag: c.authorTag,
-      stance: (c.stance as CommentStance) || "Member",
-      body: c.body,
-      upvotes: c.upvotes,
-      createdAt: c.createdAt,
-      storyTitle: s.title,
-      storySlug: s.slug,
-      category: s.category as StoryCategory,
-    });
-  }
-
-  return out;
+// Include a new discussion immediately, even before its first response. Imported
+// stories enter the forum when a reader actually joins the conversation.
+export async function getForumThreads(unanswered = false, limit = 60) {
+  const query = community()
+    .selectFrom("stories")
+    .leftJoin("comments as reply", (join) =>
+      join.on((eb) =>
+        eb(
+          "reply.id",
+          "=",
+          eb
+            .selectFrom("comments as c")
+            .select("c.id")
+            .whereRef("c.storyId", "=", "stories.id")
+            .orderBy("c.createdAt", "desc")
+            .orderBy("c.id", "desc")
+            .limit(1),
+        ),
+      ),
+    )
+    .select([
+      "stories.slug",
+      "stories.title",
+      "stories.author",
+      "stories.category",
+      "stories.sourceName as source",
+      "stories.summary",
+      "stories.commentCount as count",
+      "reply.authorName as lastAuthor",
+      "reply.body as lastReply",
+    ])
+    .select((eb) => eb.fn.coalesce("reply.createdAt", "stories.publishedAt").as("activity"));
+  return (
+    unanswered
+      ? query.where("stories.sourceName", "=", "Community").where("stories.commentCount", "=", 0)
+      : query.where((eb) =>
+          eb.or([eb("stories.sourceName", "=", "Community"), eb("stories.commentCount", ">", 0)]),
+        )
+  )
+    .orderBy("activity", "desc")
+    .orderBy("stories.id", "desc")
+    .limit(limit)
+    .execute();
 }
 
-export function getLastSyncInfo(): {
-  lastSyncedAt: string | null;
-  lastSource: string | null;
-  totalStories: number;
-  totalComments: number;
-} {
-  const { db } = getDb();
-  const last = db
-    .select()
-    .from(schema.syncRuns)
-    .orderBy(desc(schema.syncRuns.id))
-    .limit(1)
-    .get();
-  const totalStories =
-    db.select({ v: sql<number>`count(*)` }).from(schema.stories).get()?.v ?? 0;
-  const totalComments =
-    db.select({ v: sql<number>`count(*)` }).from(schema.comments).get()?.v ?? 0;
+export async function getRecentForumHighlights(limit = 6) {
+  const rows = await community()
+    .selectFrom("comments")
+    .innerJoin("stories", "stories.id", "comments.storyId")
+    .select([
+      "comments.id as commentId",
+      "comments.authorName",
+      "comments.authorTag",
+      "comments.stance",
+      "comments.body",
+      "comments.upvotes",
+      "comments.createdAt",
+      "stories.title as storyTitle",
+      "stories.slug as storySlug",
+      "stories.category",
+    ])
+    .orderBy("comments.upvotes", "desc")
+    .orderBy("comments.createdAt", "desc")
+    .limit(limit)
+    .execute();
+  return rows.map((row) => ({
+    ...row,
+    stance: (row.stance || "Member") as CommentStance,
+    category: row.category as StoryCategory,
+  }));
+}
 
+export async function getLastSyncInfo() {
+  const db = community();
+  const [last, stories, comments] = await Promise.all([
+    db
+      .selectFrom("syncRuns")
+      .select(["source", "createdAt"])
+      .orderBy("id", "desc")
+      .executeTakeFirst(),
+    db
+      .selectFrom("stories")
+      .select((eb) => eb.fn.countAll().as("n"))
+      .executeTakeFirstOrThrow(),
+    db
+      .selectFrom("comments")
+      .select((eb) => eb.fn.countAll().as("n"))
+      .executeTakeFirstOrThrow(),
+  ]);
   return {
     lastSyncedAt: last?.createdAt ?? null,
     lastSource: last?.source ?? null,
-    totalStories: Number(totalStories),
-    totalComments: Number(totalComments),
+    totalStories: Number(stories.n),
+    totalComments: Number(comments.n),
   };
 }
 
@@ -447,14 +426,17 @@ export interface CommentPreview {
   createdAt: string;
 }
 
-export function getTopCommentPreviews(): Record<number, CommentPreview> {
-  const { db } = getDb();
-  const rows = db
-    .select()
-    .from(schema.comments)
-    .orderBy(desc(schema.comments.upvotes), desc(schema.comments.createdAt))
-    .all();
-
+export async function getTopCommentPreviews(): Promise<Record<number, CommentPreview>> {
+  const ranked = community()
+    .selectFrom("comments")
+    .selectAll()
+    .select(
+      sql<number>`row_number() over (partition by story_id order by upvotes desc, created_at desc, id desc)`.as(
+        "rank",
+      ),
+    )
+    .as("ranked");
+  const rows = await community().selectFrom(ranked).selectAll().where("rank", "=", 1).execute();
   const previews: Record<number, CommentPreview> = {};
   for (const r of rows) {
     if (previews[r.storyId]) continue;

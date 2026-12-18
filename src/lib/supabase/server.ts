@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { User } from "@supabase/supabase-js";
 import { getSupabasePublicConfig } from "./config";
 
-export function createSupabaseServerClient() {
+export async function createSupabaseServerClient() {
   const { url, anonKey, configured } = getSupabasePublicConfig();
   if (!configured) {
     throw new Error(
@@ -12,7 +12,7 @@ export function createSupabaseServerClient() {
     );
   }
 
-  const cookieStore = cookies();
+  const cookieStore = (await cookies());
   return createServerClient(url, anonKey, {
     cookies: {
       getAll() {
@@ -34,7 +34,7 @@ export function createSupabaseServerClient() {
 export async function getAuthenticatedUser(): Promise<User | null> {
   if (!getSupabasePublicConfig().configured) return null;
   try {
-    const supabase = createSupabaseServerClient();
+    const supabase = await createSupabaseServerClient();
     const {
       data: { user },
       error,

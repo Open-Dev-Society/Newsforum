@@ -21,12 +21,12 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["Bricolage Grotesque", "Inter", "ui-sans-serif", "sans-serif"],
+        display: ["Inter", "ui-sans-serif", "sans-serif"],
         serif: ["Newsreader", "Georgia", "Cambria", "serif"],
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       boxShadow: {
-        wire: "0 1px 3px rgba(20, 20, 19, 0.05)",
+        wire: "0 2px 5px rgba(29, 43, 73, 0.025)",
         sheet: "0 20px 44px -14px rgba(20, 20, 19, 0.18)",
         card: "0 14px 30px -10px rgba(20, 20, 19, 0.14)",
       },

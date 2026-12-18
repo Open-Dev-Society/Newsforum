@@ -8,11 +8,7 @@ import {
   getWatchlist,
   saveWatchlist,
 } from "@/db/queries";
-import {
-  classifyStoryCategory,
-  extractOgImageFromHtml,
-  syncLiveEverything,
-} from "@/lib/live-sync";
+import { classifyStoryCategory, extractOgImageFromHtml, syncLiveEverything } from "@/lib/live-sync";
 import { extractReadableFromHtml } from "@/lib/article-reader";
 
 describe("Open Forum Database & Live Ingestion", () => {
@@ -21,28 +17,28 @@ describe("Open Forum Database & Live Ingestion", () => {
     resetDbForTests();
   });
 
-  it("seeds structured intelligence stories, markets, polls, comments, and watchlists", () => {
-    const stories = getStories();
+  it("seeds structured intelligence stories, markets, polls, comments, and watchlists", async () => {
+    const stories = await getStories();
     expect(stories.length).toBe(8);
     expect(stories[0].crispyTake.length).toBeGreaterThanOrEqual(2);
     expect(stories[0].bullCase.length).toBeGreaterThan(15);
     expect(stories[0].bearCase.length).toBeGreaterThan(15);
     expect(stories[0].signalScore).toBeGreaterThanOrEqual(70);
 
-    const markets = getMarketSnapshots();
+    const markets = await getMarketSnapshots();
     expect(markets.length).toBe(6);
 
-    const polls = getPolls();
+    const polls = await getPolls();
     expect(polls.length).toBe(2);
 
-    const comments = getStoryComments(stories[0].id);
+    const comments = await getStoryComments(stories[0].id);
     expect(comments.length).toBeGreaterThanOrEqual(2);
     expect(comments[0].replies.length).toBeGreaterThanOrEqual(1);
     expect(["Builder", "Skeptic", "Analyst", "Member"]).toContain(comments[0].stance);
 
-    const saved = saveWatchlist("reader-test-1", ["AI", "Dev"], ["SQLite", "CUDA"]);
+    const saved = await saveWatchlist("reader-test-1", ["AI", "Dev"], ["SQLite", "CUDA"]);
     expect(saved.topics).toEqual(["AI", "Dev"]);
-    const loaded = getWatchlist("reader-test-1");
+    const loaded = await getWatchlist("reader-test-1");
     expect(loaded.keywords).toEqual(["SQLite", "CUDA"]);
   });
 
@@ -69,7 +65,7 @@ describe("Open Forum Database & Live Ingestion", () => {
             score: 310,
             descendants: 84,
             time: 1733300000,
-          })
+          }),
         );
       }
       if (url.includes("api.github.com/search/repositories")) {
@@ -88,7 +84,7 @@ describe("Open Forum Database & Live Ingestion", () => {
                 pushed_at: "2026-12-04T12:00:00Z",
               },
             ],
-          })
+          }),
         );
       }
       if (url.includes("dev.to/api/articles")) {
@@ -102,7 +98,7 @@ describe("Open Forum Database & Live Ingestion", () => {
               user: { name: "Bob" },
               public_reactions_count: 145,
             },
-          ])
+          ]),
         );
       }
       if (url.includes("coingecko.com")) {
@@ -111,7 +107,7 @@ describe("Open Forum Database & Live Ingestion", () => {
             bitcoin: { usd: 98500, usd_24h_change: 3.75 },
             ethereum: { usd: 3820, usd_24h_change: 4.12 },
             solana: { usd: 238.5, usd_24h_change: 5.5 },
-          })
+          }),
         );
       }
       return new Response("{}", { status: 404 });
@@ -121,7 +117,7 @@ describe("Open Forum Database & Live Ingestion", () => {
     expect(first.insertedStories).toBe(3);
     expect(first.updatedMarkets).toBe(3);
 
-    const ghStory = getStories().find((s) => s.sourceName === "GitHub Trending");
+    const ghStory = (await getStories()).find((s) => s.sourceName === "GitHub Trending");
     expect(ghStory?.repoStats.stars).toBe(2400);
     expect(ghStory?.repoStats.language).toBe("Rust");
     expect(ghStory?.signalScore).toBeGreaterThanOrEqual(80);
@@ -131,7 +127,7 @@ describe("Open Forum Database & Live Ingestion", () => {
 
     const { db } = getDb();
     expect(db).toBeDefined();
-    const markets = getMarketSnapshots();
+    const markets = await getMarketSnapshots();
     const btc = markets.find((m) => m.symbol === "BTC");
     expect(btc?.price).toBe(98500);
     expect(btc?.isLive).toBe(true);
@@ -153,7 +149,7 @@ describe("Open Forum Database & Live Ingestion", () => {
               tags: ["zig", "systems"],
               created_at: "2026-12-14T10:00:00Z",
             },
-          ])
+          ]),
         );
       }
       if (url.includes("huggingface.co/api/daily_papers")) {
@@ -161,7 +157,8 @@ describe("Open Forum Database & Live Ingestion", () => {
           JSON.stringify([
             {
               numComments: 5,
-              thumbnail: "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.99999.png",
+              thumbnail:
+                "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.99999.png",
               paper: {
                 id: "2612.99999",
                 title: "Sparse Speculative Decoding at 120 Tokens/Sec",
@@ -171,7 +168,7 @@ describe("Open Forum Database & Live Ingestion", () => {
                 authors: [{ name: "Ada Researcher" }, { name: "Bob Coauthor" }],
               },
             },
-          ])
+          ]),
         );
       }
       if (url.includes("spaceflightnewsapi.net/v4/articles")) {
@@ -188,7 +185,7 @@ describe("Open Forum Database & Live Ingestion", () => {
                 authors: [{ name: "Jane Orbit" }],
               },
             ],
-          })
+          }),
         );
       }
       if (url.includes("finance.yahoo.com/v8/finance/chart/NVDA")) {
@@ -202,7 +199,7 @@ describe("Open Forum Database & Live Ingestion", () => {
                 },
               ],
             },
-          })
+          }),
         );
       }
       return new Response("{}", { status: 404 });
@@ -212,7 +209,7 @@ describe("Open Forum Database & Live Ingestion", () => {
     expect(res.insertedStories).toBe(3);
     expect(res.updatedMarkets).toBe(1);
 
-    const stories = getStories({ limit: 50 });
+    const stories = await getStories({ limit: 50 });
     const lobsters = stories.find((s) => s.sourceName === "Lobsters");
     const hf = stories.find((s) => s.sourceName === "Hugging Face Papers");
     const space = stories.find((s) => s.sourceName === "Spaceflight News");
@@ -220,7 +217,7 @@ describe("Open Forum Database & Live Ingestion", () => {
     expect(lobsters?.repoStats.lobstersScore).toBe(42);
     expect(hf?.repoStats.paperId).toBe("2612.99999");
     expect(hf?.imageUrl).toBe(
-      "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.99999.png"
+      "https://cdn-thumbnails.huggingface.co/social-thumbnails/papers/2612.99999.png",
     );
     expect(hf?.category).toBe("AI");
     expect(space?.category).toBe("Science");
@@ -229,11 +226,11 @@ describe("Open Forum Database & Live Ingestion", () => {
     expect(
       extractOgImageFromHtml(
         '<meta property="og:image" content="/assets/hero.jpg">',
-        "https://news.example.com/post"
-      )
+        "https://news.example.com/post",
+      ),
     ).toBe("https://news.example.com/assets/hero.jpg");
 
-    const nvda = getMarketSnapshots().find((m) => m.symbol === "NVDA");
+    const nvda = (await getMarketSnapshots()).find((m) => m.symbol === "NVDA");
     expect(nvda?.price).toBe(149.25);
     expect(nvda?.isLive).toBe(true);
     expect(nvda?.sparkline.length).toBe(4);
